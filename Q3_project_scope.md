@@ -12,7 +12,7 @@
 | Name | Student ID | Primary responsibility |
 |------|-----------|------------------------|
 | Ye Chuan (叶川) | 21317834 | Agent design: tool layer, on-chain metric mining, analysis pipeline |
-| `<Member 2 — Name>` | `<Student ID>` | Data: point-in-time snapshots, dataset manifests, provenance |
+| Zhang Xinjie (张歆洁) | 21360788 | Data: point-in-time snapshots, dataset manifests, provenance |
 | `<Member 3 — Name>` | `<Student ID>` | Verification: anchoring contract, third-party reproduction harness, evaluation |
 
 *Placeholders to be replaced before submission.*
