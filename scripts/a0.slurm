@@ -31,6 +31,7 @@ python -m vllm.entrypoints.openai.api_server \
   --host 127.0.0.1 --port $PORT \
   --max-model-len 8192 \
   --gpu-memory-utilization 0.85 \
+  --guided-decoding-backend xgrammar \
   > "$LOG" 2>&1 &
 SERVER_PID=$!
 

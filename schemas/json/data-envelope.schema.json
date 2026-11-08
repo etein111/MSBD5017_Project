@@ -1,0 +1,77 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "block_hash": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Block Hash",
+      "type": "string"
+    },
+    "block_number": {
+      "minimum": 0,
+      "title": "Block Number",
+      "type": "integer"
+    },
+    "block_timestamp": {
+      "description": "unix seconds, from the block header",
+      "minimum": 0,
+      "title": "Block Timestamp",
+      "type": "integer"
+    },
+    "chain_id": {
+      "minimum": 1,
+      "title": "Chain Id",
+      "type": "integer"
+    },
+    "fetched_at": {
+      "description": "ISO-8601 UTC, observation metadata",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "eth_call",
+        "eth_getLogs",
+        "eth_getBlockByNumber",
+        "eth_getCode",
+        "eth_getStorageAt",
+        "eth_getTransactionReceipt"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "params": {
+      "additionalProperties": true,
+      "description": "the RPC params verbatim",
+      "title": "Params",
+      "type": "object"
+    },
+    "provider": {
+      "minLength": 1,
+      "title": "Provider",
+      "type": "string"
+    },
+    "response": {
+      "description": "the RPC result verbatim",
+      "title": "Response"
+    },
+    "schema_version": {
+      "const": "data-envelope/1.0",
+      "default": "data-envelope/1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "chain_id",
+    "block_number",
+    "block_hash",
+    "block_timestamp",
+    "method",
+    "params",
+    "response",
+    "provider",
+    "fetched_at"
+  ],
+  "title": "DataEnvelope",
+  "type": "object"
+}

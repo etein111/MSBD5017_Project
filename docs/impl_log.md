@@ -13,10 +13,10 @@
 | **G2** | 四个 schema 冻结（DataEnvelope / DatasetManifest / SignalPlan / Signal） | ✅ 已完成，仅剩三人 review | `schemas/json/*.schema.json` 已导出 |
 | **G4** | `execute()` 签名与 `codeHash` 规则冻结 | ✅ 已完成（实现留 A5） | `tests/test_executor_purity.py` |
 | **G5** | JCS conformance vectors | ✅ 9 组向量通过 | `schemas/vectors/jcs.json` |
-| **A0** | vLLM 服务 + guided JSON + schema 通过率 | ⏳ 作业已提交（`sbatch 763423`），等结果 | 见 §5 |
+| **A0** | vLLM 服务 + guided JSON + schema 通过率 | ✅ **100%（20/20）**，unguided 0% | 见 §5 |
 | A1–A6 | PIT 工具层 / 指标 / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：87 passed。** 本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：103 passed。** 本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 
 ---
 
@@ -119,6 +119,50 @@ JCS 只接受能存活 IEEE-754 double 的数字。`12345678901234567890` 直接
 
 **对 Track B 的影响：** manifest 与指标表里的金额字段一律用字符串（或定点整数 + 明确的小数位声明），不要用 Python int 直接塞进被哈希的 JSON。
 
+### F4 · vLLM 0.10 拒绝请求级的后端口径选择（A0 第一次作业失败）
+
+第一次提交 A0（作业 `763423`）直接失败，客户端只拿到 `400 Bad Request`，服务端日志里没有原因。单独用 xgrammar 在 CPU 上编译同一份 schema 是**成功**的，说明不是 schema 的问题。
+
+用一个 6 条探针的诊断作业（`763431`，约 20 GPU·min）逐项隔离，拿到服务端原文：
+
+```
+"Request-level structured output backend selection is no longer supported.
+ The request specified 'xgrammar', but vLLM was initialised with 'auto'.
+ This error can be resolved by removing backend selection from the request."
+```
+
+**原因：** 请求体里同时发了 `guided_json` 和 `guided_decoding_backend`。vLLM ≥ 0.10 不允许在请求级指定后端，只认服务启动参数。
+
+**修正：** 后端只在启动时用 `--guided-decoding-backend xgrammar` 指定；请求体只发 `guided_json`。已验证 `guided_json` 单独发返回 200。
+
+**代价：** 40 + 20 = 60 GPU·min（预算 19,200 的 0.3%）。**教训：** 服务端返回 400 时客户端必须把 `response.text` 打出来，否则等于盲调。这条已经写进 `_post()`。
+
+### F5 · guided decoding 不保证语义合法 → `signal-plan` 升到 v1.1（改动了 schema）
+
+第一次跑通的 A0（作业 `763437`）给出：**guided 13/20 = 65%，unguided 0/20 = 0%**。
+
+好消息是 unguided 全灭，说明 guided decoding 确实是必需的。坏消息是 65% 达不到 95% 的验收线。但**20 条失败全部是同一个原因**：
+
+```
+schema: Value error, op ratio does not take `window`
+```
+
+v1.0 的 `Transform` 是一张扁平表：`window` 和 `periods` 都是可选字段，再由 Python validator 检查"op 是否需要这个参数"。问题在于——**guided decoding 只保证输出符合 schema，不保证符合 schema 之外的语义**。语法允许 `{"op": "ratio", "window": 3600}`，模型就会这么写，然后在 Python 层被拒。
+
+这不是模型的错，是 schema 的表达力不足。**修正：把 `Transform` 改成以 `op` 为判别子的联合类型**，让非法组合在语法层就无法生成：
+
+```python
+WindowTransform  # op ∈ {mean,std,zscore,rolling_max,rolling_min,rank} + window
+PeriodTransform  # op ∈ {pct_change,diff} + periods
+RatioTransform   # op = ratio + numerator + denominator
+```
+
+同时 `ratio` 从"单输入 + 无参数"改成**双操作数**（分子/分母），因为单输入的 ratio 在语义上没有定义——这原本是 v1.0 的一个真实漏洞。
+
+**版本处理：** `signal-plan/1.0` → **`signal-plan/1.1`**。虽然 v1.0 还没有产出任何制品，但它已经推到远端，两位队友可能已经开始按它写代码；按"版本字符串是契约"的原则，改结构就升版本，不静默覆盖。
+
+**对 A4 的影响：** 规划器的 schema 直接引用 `schemas/json/signal-plan.schema.json`，不需要额外 prompt 说明哪个算子带哪个参数——语法已经管住了。这是"改 schema 而不是改 prompt"唯一真正有效的场合，因为约束是结构性的。
+
 ---
 
 ## 3. 测试用例
@@ -132,6 +176,7 @@ JCS 只接受能存活 IEEE-754 double 的数字。`12345678901234567890` 直接
 | `tests/test_envelope.py` | 11 | `provider`/`fetched_at` 不进哈希；区块状态六个字段进哈希；float 响应拒绝；`eth_blockNumber`（不可锚定）拒绝；坏 hash 拒绝；不可变 |
 | `tests/test_manifest.py` | 8 | root 可验证；篡改文件摘要即失败；`end_block > cutoff` 拒绝；区间倒置拒绝；重名拒绝；未知规范化版本拒绝；空文件表拒绝 |
 | `tests/test_signal.py` | 11 | `signal_id` 可重推导；篡改 id 被拒；改任一被哈希字段而不重算 id 被拒；`entry_block < cutoff` 拒绝；confidence 越界拒绝；evidence 不影响 id；链上字段子集正确 |
+| `tests/test_probe_body.py` | 6 | 请求体绝不含请求级后端；`guided_json` 原样携带；导出的 schema 与实际模型定义同步；判别联合结构（F4/F5 回归） |
 | `tests/test_executor_purity.py` | 5 | 执行器目录内无 `requests/web3/random/time/os/...` 导入；签名参数顺序冻结；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
@@ -157,19 +202,55 @@ JCS 只接受能存活 IEEE-754 double 的数字。`12345678901234567890` 直接
 
 ---
 
-## 5. A0 验收（待填）
+## 5. A0 验收（已完成）
 
-作业 `763423`，`1×H800 / 00:40:00`，预算消耗约 40 GPU·min。
+作业 `763437`（schema v1.0）与 `763470`（schema v1.1），`1×H800`。累计 GPU 消耗约 **11 GPU·min**（账户 19,200）。
 
-| 指标 | 目标 | 实测 |
-|---|---|---|
-| guided 下 schema 通过率 | ≥ 95% | ⏳ |
-| unguided 下 schema 通过率（对照） | 无要求，用于报告 | ⏳ |
-| 单次生成延迟 | — | ⏳ |
-| `model_id` | 记录确切版本 | ⏳ |
-| cutoff 探测 | 记录原文，仅作弱证据 | ⏳ |
+**最终结果（v1.1）：**
 
-产物：`runs/a0/report.json`、`runs/a0/raw_guided.jsonl`、`runs/a0/raw_unguided.jsonl`。
+| 指标 | 目标 | v1.0 | **v1.1** |
+|---|---|---|---|
+| 引导解码下 schema 通过率 | ≥ 95% | 13/20 = **65%** ❌ | 20/20 = **100%** ✅ |
+| 无引导解码（对照） | 无要求 | 0/20 = 0% | 0/20 = **0%** |
+| 单次延迟（均值 / 最大） | — | 2.02 s / 3.43 s | 2.02 s / 3.24 s |
+| `served_model` | 记录确切版本 | `qwen2.5-7b-instruct` | 同 |
+| 引导模式实测 | — | `guided_json` | `guided_json` |
+
+**两个数字的意义：**
+
+- **guided 100%**：7B 模型在 grammar 约束下可以稳定产出合法计划。执行器永远不会收到坏 JSON，A4 的重试逻辑可以保持在最简。
+- **unguided 0%**（20 条全部 `Field required`）：这是报告里可以直接用的证据——**不开引导解码，7B 模型一个计划都给不出来**。它证明了 guided decoding 在这个任务上不是优化，是前提条件。
+
+**cutoff 探测（弱证据，原文见 `runs/a0/report.json`）：** 模型自称"knowledge cut-off in 2023 / last update October 2023"，并明确表示不知道 2025 年的市场事件。这与 Qwen2.5 官方"2024 年"的表述不同。**不能拿它当结论**——模型对自身 cutoff 的自述经常是错的（它还编造了一个不存在的 "Denali upgrade"）。这项只用于在报告中说明"我们尝试过探测，但探测本身不可靠"。
+
+**产物：** `runs/a0/report.json`、`runs/a0/raw_guided.jsonl`、`runs/a0/raw_unguided.jsonl`（在集群上，本地 `.gitignore` 排除）。
+
+---
+
+## 5.1 提交前校验（preflight）
+
+两次失败的 A0 一共烧掉约 60 GPU·min，而**两次都本可以在 CPU 上拦住**。因此新增 `scripts/preflight.py`，作为 `sbatch` 之前的强制门：
+
+```
+python scripts/preflight.py --slurm scripts/a0.slurm
+```
+
+| 检查 | 能拦住什么 |
+|---|---|
+| `schemas exported and current` | 改了 pydantic 模型但忘了 `make schemas`，模型拿到旧 grammar |
+| `golden SignalPlan validates` | 往返后 `plan_hash` 不稳定 |
+| `grammar compiles under xgrammar` | 四个 schema 各自可编译 |
+| `grammar compiles with the model tokenizer` | **xgrammar + 该模型词表**编译失败（standalone 编译成功但带词表失败是真实存在的一类） |
+| `vLLM request shape` | 请求体里出现 `guided_decoding_backend`（F4） |
+| `model weights present and complete` | 分片缺失、权重截断 |
+| `slurm script headers` | 缺 `--account` / `--partition` / 输出落在 home / 缺 `PYTHONNOUSERSITE` / 直接用 `conda activate` |
+| `GPU-minutes budget fits` | `--time × --gpus` 超过账户剩余额度 |
+
+**当前状态（集群上，`m5017` 环境）：8 项全绿，需要 40 GPU·min，剩余 19,194。**
+
+配套的单元测试在 `tests/test_probe_body.py`（6 条），把 F4 与 F5 变成毫秒级的回归测试，不再靠 GPU 试错。
+
+**运行 preflight 需要 `xgrammar` 与 `transformers`** —— 已装进 `m5017`（不带 torch，纯 CPU，不影响 `retool` 的版本约束）。
 
 ---
 

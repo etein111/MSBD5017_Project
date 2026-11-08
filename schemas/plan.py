@@ -30,11 +30,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .canon import sha256_payload
 
-SCHEMA_VERSION = "signal-plan/1.0"
+SCHEMA_VERSION = "signal-plan/1.1"
 
 MAX_FEATURES = 8
 MAX_TRANSFORMS = 12
 MAX_CONDITIONS = 6
+MAX_WINDOW_BLOCKS = 2_000_000
 
 #: Closed operator set. Adding one is a schema-version bump because the verifier
 #: must implement the same semantics (L2 replay) — this is a two-implementation
@@ -44,9 +45,11 @@ TRANSFORM_OPS = Literal[
     "rolling_max", "rolling_min", "rank", "ratio",
 ]
 
-#: Ops that need a lookback argument; the others are pointwise.
+#: Which argument shape each operator takes. This table is now *documentation*:
+#: the same split is enforced structurally by the discriminated union below.
 OPS_REQUIRING_WINDOW = {"mean", "std", "zscore", "rolling_max", "rolling_min", "rank"}
 OPS_REQUIRING_PERIODS = {"pct_change", "diff"}
+OPS_TWO_OPERAND = {"ratio"}
 
 COMPARATORS = Literal[">", ">=", "<", "<=", "==", "!="]
 
@@ -81,14 +84,54 @@ class Feature(BaseModel):
     window_blocks: int = Field(..., ge=0, le=2_000_000)
 
 
-class Transform(BaseModel):
+class _TransformBase(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: TransformId
-    op: TRANSFORM_OPS
     input: str = Field(..., min_length=2)
-    window: int | None = Field(default=None, ge=0, le=2_000_000)
-    periods: int | None = Field(default=None, ge=0, le=2_000_000)
+
+
+class WindowTransform(_TransformBase):
+    """Lookback sibling: the operator consumes a trailing window."""
+
+    op: Literal["mean", "std", "zscore", "rolling_max", "rolling_min", "rank"]
+    window: int = Field(..., ge=0, le=MAX_WINDOW_BLOCKS)
+
+
+class PeriodTransform(_TransformBase):
+    """Lag sibling: the operator compares against ``periods`` blocks ago."""
+
+    op: Literal["pct_change", "diff"]
+    periods: int = Field(..., ge=0, le=MAX_WINDOW_BLOCKS)
+
+
+class RatioTransform(BaseModel):
+    """Two-operand sibling: no window at all — two node references."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: TransformId
+    op: Literal["ratio"]
+    numerator: str = Field(..., min_length=2)
+    denominator: str = Field(..., min_length=2)
+
+
+#: **Deliberate Gate 0 revision (v1.0 → v1.1).**
+#:
+#: v1.0 had one flat ``Transform`` with optional ``window`` and ``periods``, and
+#: enforced "op X requires window Y" in a *Python* validator. A0 showed why that
+#: is not good enough: guided decoding guarantees the JSON matches the schema, so
+#: the model happily emitted ``{"op": "ratio", "window": 3600}`` — structurally
+#: valid, semantically wrong — and 35% of plans were rejected after generation.
+#:
+#: Encoding the constraint as a discriminated union on ``op`` moves it *into the
+#: grammar*, where invalid combinations become unrepresentable rather than
+#: merely rejected. This is the one place where "fix the schema, not the prompt"
+#: actually works, because the constraint is structural.
+Transform = Annotated[
+    Union[WindowTransform, PeriodTransform, RatioTransform],
+    Field(discriminator="op"),
+]
 
 
 class Condition(BaseModel):
@@ -152,7 +195,7 @@ class Rule(BaseModel):
 class SignalPlan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal["signal-plan/1.0"] = SCHEMA_VERSION
+    schema_version: Literal["signal-plan/1.1"] = SCHEMA_VERSION
     plan_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     created_at_block: BlockRef
     asset: str = Field(..., min_length=1, max_length=16)
@@ -175,19 +218,17 @@ class SignalPlan(BaseModel):
         for transform in self.transforms:
             if transform.id in seen:
                 raise ValueError(f"duplicate id {transform.id}")
-            if transform.input not in seen:
-                raise ValueError(
-                    f"transform {transform.id} references {transform.input!r}, "
-                    f"which is not defined earlier (forward reference or typo)"
-                )
-            if transform.op in OPS_REQUIRING_WINDOW and transform.window is None:
-                raise ValueError(f"op {transform.op} requires `window`")
-            if transform.op in OPS_REQUIRING_PERIODS and transform.periods is None:
-                raise ValueError(f"op {transform.op} requires `periods`")
-            if transform.op not in OPS_REQUIRING_WINDOW and transform.window is not None:
-                raise ValueError(f"op {transform.op} does not take `window`")
-            if transform.op not in OPS_REQUIRING_PERIODS and transform.periods is not None:
-                raise ValueError(f"op {transform.op} does not take `periods`")
+            refs = (
+                (transform.numerator, transform.denominator)
+                if isinstance(transform, RatioTransform)
+                else (transform.input,)
+            )
+            for ref in refs:
+                if ref not in seen:
+                    raise ValueError(
+                        f"transform {transform.id} references {ref!r}, "
+                        f"which is not defined earlier (forward reference or typo)"
+                    )
             seen.add(transform.id)
 
         for index, condition in enumerate(self.rule.conditions):

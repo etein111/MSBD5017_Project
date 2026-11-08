@@ -54,16 +54,18 @@ def test_negative_window_rejected(plan_dict: dict) -> None:
 
 
 def test_op_without_required_arg_rejected(plan_dict: dict) -> None:
+    """The union makes `window` mandatory for window operators — no Python check."""
     broken = copy.deepcopy(plan_dict)
     del broken["transforms"][0]["window"]
-    with pytest.raises(ValidationError, match="requires `window`"):
+    with pytest.raises(ValidationError, match="Field required"):
         SignalPlan.model_validate(broken)
 
 
 def test_op_with_spurious_arg_rejected(plan_dict: dict) -> None:
+    """A0 regression (F5): `{"op": "ratio", "window": N}` must be unrepresentable."""
     broken = copy.deepcopy(plan_dict)
-    broken["transforms"][0]["periods"] = 10  # zscore takes window, not periods
-    with pytest.raises(ValidationError, match="does not take `periods`"):
+    broken["transforms"][0]["periods"] = 10  # zscore branch forbids `periods`
+    with pytest.raises(ValidationError):
         SignalPlan.model_validate(broken)
 
 
@@ -171,3 +173,43 @@ def test_non_numeric_rhs_rejected(plan_dict: dict) -> None:
     variant["rule"]["conditions"][0]["rhs"] = "high"
     with pytest.raises(ValidationError, match="neither an id"):
         SignalPlan.model_validate(variant)
+
+
+# --- F5 regression: A0 showed guided decoding accepts any structurally legal
+# --- transform, so the op/argument constraint must live in the schema itself.
+
+def test_two_operand_op_rejects_window(plan_dict: dict) -> None:
+    broken = copy.deepcopy(plan_dict)
+    broken["transforms"].append(
+        {"id": "t3", "op": "ratio", "window": 3600, "numerator": "f1", "denominator": "f2"}
+    )
+    with pytest.raises(ValidationError):
+        SignalPlan.model_validate(broken)
+
+
+def test_two_operand_op_needs_both_operands(plan_dict: dict) -> None:
+    broken = copy.deepcopy(plan_dict)
+    broken["transforms"].append(
+        {"id": "t3", "op": "ratio", "numerator": "f1", "denominator": "f2"}
+    )
+    plan = SignalPlan.model_validate(broken)
+    assert plan.transforms[-1].op == "ratio"
+
+    broken["transforms"][-1].pop("denominator")
+    with pytest.raises(ValidationError, match="Field required"):
+        SignalPlan.model_validate(broken)
+
+
+def test_ratio_forward_reference_rejected(plan_dict: dict) -> None:
+    broken = copy.deepcopy(plan_dict)
+    broken["transforms"].append(
+        {"id": "t3", "op": "ratio", "numerator": "f1", "denominator": "t9"}
+    )
+    with pytest.raises(ValidationError, match="not defined earlier"):
+        SignalPlan.model_validate(broken)
+
+
+def test_schema_version_is_v1_1() -> None:
+    from schemas.plan import SCHEMA_VERSION
+
+    assert SCHEMA_VERSION == "signal-plan/1.1"

@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "FileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._/-]+$",
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^0x[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "assets": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Assets",
+      "type": "array"
+    },
+    "canonicalization": {
+      "const": "RFC8785-JCS",
+      "default": "RFC8785-JCS",
+      "title": "Canonicalization",
+      "type": "string"
+    },
+    "chain_id": {
+      "minimum": 1,
+      "title": "Chain Id",
+      "type": "integer"
+    },
+    "cutoff_block": {
+      "minimum": 0,
+      "title": "Cutoff Block",
+      "type": "integer"
+    },
+    "cutoff_block_hash": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Cutoff Block Hash",
+      "type": "string"
+    },
+    "dataset_id": {
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9.-]*$",
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "dataset_root": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Dataset Root",
+      "type": "string"
+    },
+    "end_block": {
+      "minimum": 0,
+      "title": "End Block",
+      "type": "integer"
+    },
+    "feature_defs_version": {
+      "minLength": 1,
+      "title": "Feature Defs Version",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "minItems": 1,
+      "title": "Files",
+      "type": "array"
+    },
+    "hash_algorithm": {
+      "const": "sha256",
+      "default": "sha256",
+      "title": "Hash Algorithm",
+      "type": "string"
+    },
+    "processing_code_hash": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Processing Code Hash",
+      "type": "string"
+    },
+    "query_version": {
+      "minLength": 1,
+      "title": "Query Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "dataset-manifest/1.0",
+      "default": "dataset-manifest/1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "start_block": {
+      "minimum": 0,
+      "title": "Start Block",
+      "type": "integer"
+    },
+    "storage": {
+      "description": "ipfs://... or https://...",
+      "minLength": 1,
+      "title": "Storage",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dataset_id",
+    "chain_id",
+    "assets",
+    "start_block",
+    "end_block",
+    "cutoff_block",
+    "cutoff_block_hash",
+    "feature_defs_version",
+    "query_version",
+    "processing_code_hash",
+    "files",
+    "dataset_root",
+    "storage"
+  ],
+  "title": "DatasetManifest",
+  "type": "object"
+}

@@ -1,0 +1,361 @@
+{
+  "$defs": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/Direction"
+        }
+      },
+      "required": [
+        "direction"
+      ],
+      "title": "Action",
+      "type": "object"
+    },
+    "BlockRef": {
+      "additionalProperties": false,
+      "properties": {
+        "block_hash": {
+          "pattern": "^0x[0-9a-f]{64}$",
+          "title": "Block Hash",
+          "type": "string"
+        },
+        "block_number": {
+          "minimum": 0,
+          "title": "Block Number",
+          "type": "integer"
+        },
+        "chain_id": {
+          "minimum": 1,
+          "title": "Chain Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chain_id",
+        "block_number",
+        "block_hash"
+      ],
+      "title": "BlockRef",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "lhs": {
+          "minLength": 2,
+          "title": "Lhs",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "==",
+            "!="
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "rhs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "integer, decimal literal as a string (e.g. \"1.5\"), or a feature/transform id",
+          "title": "Rhs"
+        }
+      },
+      "required": [
+        "lhs",
+        "op",
+        "rhs"
+      ],
+      "title": "Condition",
+      "type": "object"
+    },
+    "Direction": {
+      "enum": [
+        "BUY",
+        "SELL",
+        "HOLD"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "Feature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^f[0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "metric": {
+          "minLength": 1,
+          "title": "Metric",
+          "type": "string"
+        },
+        "window_blocks": {
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Window Blocks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "metric",
+        "window_blocks"
+      ],
+      "title": "Feature",
+      "type": "object"
+    },
+    "PeriodTransform": {
+      "additionalProperties": false,
+      "description": "Lag sibling: the operator compares against ``periods`` blocks ago.",
+      "properties": {
+        "id": {
+          "pattern": "^t[0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "input": {
+          "minLength": 2,
+          "title": "Input",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "pct_change",
+            "diff"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "periods": {
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Periods",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "input",
+        "op",
+        "periods"
+      ],
+      "title": "PeriodTransform",
+      "type": "object"
+    },
+    "RatioTransform": {
+      "additionalProperties": false,
+      "description": "Two-operand sibling: no window at all \u2014 two node references.",
+      "properties": {
+        "denominator": {
+          "minLength": 2,
+          "title": "Denominator",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^t[0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "numerator": {
+          "minLength": 2,
+          "title": "Numerator",
+          "type": "string"
+        },
+        "op": {
+          "const": "ratio",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "numerator",
+        "denominator"
+      ],
+      "title": "RatioTransform",
+      "type": "object"
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "combine": {
+          "default": "all",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "title": "Combine",
+          "type": "string"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/Condition"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        },
+        "type": {
+          "const": "threshold",
+          "default": "threshold",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conditions",
+        "action"
+      ],
+      "title": "Rule",
+      "type": "object"
+    },
+    "WindowTransform": {
+      "additionalProperties": false,
+      "description": "Lookback sibling: the operator consumes a trailing window.",
+      "properties": {
+        "id": {
+          "pattern": "^t[0-9]{1,2}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "input": {
+          "minLength": 2,
+          "title": "Input",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "mean",
+            "std",
+            "zscore",
+            "rolling_max",
+            "rolling_min",
+            "rank"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "window": {
+          "maximum": 2000000,
+          "minimum": 0,
+          "title": "Window",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "input",
+        "op",
+        "window"
+      ],
+      "title": "WindowTransform",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Asset",
+      "type": "string"
+    },
+    "created_at_block": {
+      "$ref": "#/$defs/BlockRef"
+    },
+    "features": {
+      "items": {
+        "$ref": "#/$defs/Feature"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Features",
+      "type": "array"
+    },
+    "horizon_blocks": {
+      "exclusiveMinimum": 0,
+      "maximum": 2000000,
+      "title": "Horizon Blocks",
+      "type": "integer"
+    },
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "reasoning_text": {
+      "default": "",
+      "description": "excluded from every hash",
+      "title": "Reasoning Text",
+      "type": "string"
+    },
+    "rule": {
+      "$ref": "#/$defs/Rule"
+    },
+    "schema_version": {
+      "const": "signal-plan/1.1",
+      "default": "signal-plan/1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "transforms": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "diff": "#/$defs/PeriodTransform",
+            "mean": "#/$defs/WindowTransform",
+            "pct_change": "#/$defs/PeriodTransform",
+            "rank": "#/$defs/WindowTransform",
+            "ratio": "#/$defs/RatioTransform",
+            "rolling_max": "#/$defs/WindowTransform",
+            "rolling_min": "#/$defs/WindowTransform",
+            "std": "#/$defs/WindowTransform",
+            "zscore": "#/$defs/WindowTransform"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/WindowTransform"
+          },
+          {
+            "$ref": "#/$defs/PeriodTransform"
+          },
+          {
+            "$ref": "#/$defs/RatioTransform"
+          }
+        ]
+      },
+      "maxItems": 12,
+      "title": "Transforms",
+      "type": "array"
+    }
+  },
+  "required": [
+    "created_at_block",
+    "asset",
+    "horizon_blocks",
+    "features",
+    "rule"
+  ],
+  "title": "SignalPlan",
+  "type": "object"
+}

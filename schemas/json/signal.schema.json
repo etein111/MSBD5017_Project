@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "Direction": {
+      "enum": [
+        "BUY",
+        "SELL",
+        "HOLD"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "minLength": 1,
+          "title": "Feature",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "feature",
+        "value"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Asset",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "cutoff_block": {
+      "minimum": 0,
+      "title": "Cutoff Block",
+      "type": "integer"
+    },
+    "dataset_id": {
+      "minLength": 1,
+      "title": "Dataset Id",
+      "type": "string"
+    },
+    "dataset_root": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Dataset Root",
+      "type": "string"
+    },
+    "direction": {
+      "$ref": "#/$defs/Direction"
+    },
+    "entry_block": {
+      "minimum": 0,
+      "title": "Entry Block",
+      "type": "integer"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "executor_version": {
+      "minLength": 1,
+      "title": "Executor Version",
+      "type": "string"
+    },
+    "horizon_blocks": {
+      "exclusiveMinimum": 0,
+      "title": "Horizon Blocks",
+      "type": "integer"
+    },
+    "plan_hash": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Plan Hash",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "signal/1.0",
+      "default": "signal/1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "signal_id": {
+      "pattern": "^0x[0-9a-f]{64}$",
+      "title": "Signal Id",
+      "type": "string"
+    },
+    "signal_timestamp": {
+      "description": "ISO-8601 UTC, observation metadata",
+      "title": "Signal Timestamp",
+      "type": "string"
+    }
+  },
+  "required": [
+    "signal_id",
+    "asset",
+    "direction",
+    "horizon_blocks",
+    "confidence",
+    "dataset_id",
+    "cutoff_block",
+    "entry_block",
+    "signal_timestamp",
+    "plan_hash",
+    "dataset_root",
+    "executor_version"
+  ],
+  "title": "SignalRecord",
+  "type": "object"
+}

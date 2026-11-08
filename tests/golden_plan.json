@@ -1,0 +1,58 @@
+{
+  "schema_version": "signal-plan/1.1",
+  "plan_id": "11111111-1111-1111-1111-111111111111",
+  "created_at_block": {
+    "chain_id": 1,
+    "block_number": 23100000,
+    "block_hash": "0xabababababababababababababababababababababababababababababababab"
+  },
+  "asset": "ETH",
+  "horizon_blocks": 7200,
+  "features": [
+    {
+      "id": "f1",
+      "metric": "net_flow_usd",
+      "window_blocks": 3600
+    },
+    {
+      "id": "f2",
+      "metric": "liquidity_change",
+      "window_blocks": 3600
+    }
+  ],
+  "transforms": [
+    {
+      "id": "t1",
+      "op": "zscore",
+      "input": "f1",
+      "window": 7200
+    },
+    {
+      "id": "t2",
+      "op": "pct_change",
+      "input": "f2",
+      "periods": 3600
+    },
+    {
+      "id": "t3",
+      "op": "ratio",
+      "numerator": "t1",
+      "denominator": "t2"
+    }
+  ],
+  "rule": {
+    "type": "threshold",
+    "conditions": [
+      {
+        "lhs": "t1",
+        "op": ">",
+        "rhs": "1.5"
+      }
+    ],
+    "combine": "all",
+    "action": {
+      "direction": "BUY"
+    }
+  },
+  "reasoning_text": "golden fixture"
+}

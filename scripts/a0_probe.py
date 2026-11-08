@@ -113,7 +113,14 @@ def _user_prompt(table: dict[str, Any], horizon_blocks: int) -> str:
     )
 
 
-def _post(client: httpx.Client, messages: list[dict[str, str]], guided: dict | None) -> tuple[str, dict]:
+def build_request_body(messages: list[dict[str, str]], guided: dict | None) -> dict[str, Any]:
+    """The one place a chat request is shaped. Unit-tested in tests/test_probe_body.py.
+
+    ``guided_decoding_backend`` must never appear here: vLLM >=0.10 rejects a
+    request-level backend selection with a 400 that cost one 40-minute GPU job
+    to diagnose (docs/impl_log.md finding F4). The backend is fixed at server
+    start via ``--guided-decoding-backend xgrammar``.
+    """
     body: dict[str, Any] = {
         "model": MODEL,
         "messages": messages,
@@ -123,21 +130,24 @@ def _post(client: httpx.Client, messages: list[dict[str, str]], guided: dict | N
     }
     if guided is not None:
         body["guided_json"] = guided
-        body["guided_decoding_backend"] = "xgrammar"
+    return body
 
+
+def _post(client: httpx.Client, messages: list[dict[str, str]], guided: dict | None) -> tuple[str, dict]:
+    body = build_request_body(messages, guided)
     started = time.perf_counter()
+    mode = "guided_json" if guided is not None else "none"
     response = client.post("/chat/completions", json=body)
-    if response.status_code == 400 and guided is not None and "guided_json" in response.text:
-        # vLLM >=0.10.1 moved the field; retry with the new spelling so the probe
-        # records which API actually worked instead of failing outright.
-        body.pop("guided_json", None)
-        body.pop("guided_decoding_backend", None)
-        body["structured_outputs"] = {"json": guided}
-        response = client.post("/chat/completions", json=body)
-    response.raise_for_status()
+    if response.status_code != 200:
+        # Fail loudly. A silent fallback to another field would let an
+        # *unconstrained* generation be counted as "guided", which would make
+        # the pass-rate measurement meaningless (diagnostic job 763431 showed
+        # `structured_outputs` returning unconstrained output for this build).
+        raise SystemExit(f"HTTP {response.status_code}: {response.text[:600]}")
     payload = response.json()
     return payload["choices"][0]["message"]["content"], {
         "latency_s": round(time.perf_counter() - started, 3),
+        "guided_mode": mode,
         "usage": payload.get("usage", {}),
     }
 
@@ -180,6 +190,7 @@ def main() -> int:
             ok = 0
             failures: list[str] = []
             latencies: list[float] = []
+            modes: set[str] = set()
             with (OUT_DIR / f"raw_{label}.jsonl").open("w", encoding="utf-8") as sink:
                 for index in range(N_PLANS):
                     table = METRIC_TABLES[index % len(METRIC_TABLES)]
@@ -194,6 +205,7 @@ def main() -> int:
                     if not passed:
                         failures.append(reason or "unknown")
                     latencies.append(meta["latency_s"])
+                    modes.add(meta["guided_mode"])
                     sink.write(
                         json.dumps(
                             {
@@ -215,6 +227,7 @@ def main() -> int:
                 "pass_rate": round(ok / N_PLANS, 4),
                 "acceptance_met": ok / N_PLANS >= 0.95,
                 "failure_reasons": sorted(set(failures)),
+                "guided_modes_used": sorted(modes),
                 "latency_s_mean": round(sum(latencies) / len(latencies), 3),
                 "latency_s_max": round(max(latencies), 3),
             }

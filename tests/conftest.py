@@ -13,7 +13,7 @@ CUTOFF = 23_100_000
 @pytest.fixture
 def plan_dict() -> dict:
     return {
-        "schema_version": "signal-plan/1.0",
+        "schema_version": "signal-plan/1.1",
         "plan_id": "11111111-1111-1111-1111-111111111111",
         "created_at_block": {"chain_id": 1, "block_number": CUTOFF, "block_hash": BLOCK_HASH},
         "asset": "ETH",
