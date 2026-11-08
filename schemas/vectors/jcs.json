@@ -1,0 +1,43 @@
+{
+  "source": "RFC 8785 (JCS) worked examples, trimmed to the cases our payloads actually exercise",
+  "note": "`input_json` is a JSON text; `canonical` is the exact expected byte string (UTF-8).",
+  "vectors": [
+    { "name": "empty_object", "input_json": "{}", "canonical": "{}" },
+    { "name": "empty_array", "input_json": "[]", "canonical": "[]" },
+    {
+      "name": "key_order_is_utf16",
+      "input_json": "{\"b\":1,\"a\":2}",
+      "canonical": "{\"a\":2,\"b\":1}"
+    },
+    {
+      "name": "nested_key_order",
+      "input_json": "{\"a\":{\"z\":0,\"y\":[3,1]}}",
+      "canonical": "{\"a\":{\"y\":[3,1],\"z\":0}}"
+    },
+    {
+      "name": "z_before_diaeresis",
+      "input_json": "{\"ä\":2,\"z\":1}",
+      "canonical": "{\"z\":1,\"ä\":2}"
+    },
+    {
+      "name": "utf8_emitted_literally",
+      "input_json": "{\"k\":\"€\"}",
+      "canonical": "{\"k\":\"€\"}"
+    },
+    {
+      "name": "control_chars_escaped",
+      "input_json": "{\"k\":\"a\\\"b\\\\c\\n\"}",
+      "canonical": "{\"k\":\"a\\\"b\\\\c\\n\"}"
+    },
+    {
+      "name": "integer_at_2pow53_minus_1_preserved",
+      "input_json": "{\"n\":9007199254740991}",
+      "canonical": "{\"n\":9007199254740991}"
+    },
+    {
+      "name": "literals_ordered",
+      "input_json": "{\"t\":true,\"f\":false,\"z\":null}",
+      "canonical": "{\"f\":false,\"t\":true,\"z\":null}"
+    }
+  ]
+}
