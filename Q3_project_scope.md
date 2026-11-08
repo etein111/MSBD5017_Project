@@ -15,7 +15,7 @@
 | Zhang Xinjie (张歆洁) | 21360788 | Data: point-in-time snapshots, dataset manifests, provenance |
 | Zhang Pei (张沛) | 21321823 | Verification: anchoring contract, third-party reproduction harness, evaluation |
 
-*Placeholders to be replaced before submission.*
+*All three members confirmed. Roles are provisional and may rotate as the work is integrated.*
 
 ---
 
