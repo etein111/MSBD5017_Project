@@ -14,9 +14,11 @@
 | **G4** | `execute()` 签名与 `codeHash` 规则冻结 | ✅ 已完成（实现留 A5） | `tests/test_executor_purity.py` |
 | **G5** | JCS conformance vectors | ✅ 9 组向量通过 | `schemas/vectors/jcs.json` |
 | **A0** | vLLM 服务 + guided JSON + schema 通过率 | ✅ **100%（20/20）**，unguided 0% | 见 §5 |
-| A1–A6 | PIT 工具层 / 指标 / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
+| **A1** | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | ✅ 已完成 | 越界 100% 拒绝，见 §5.2 |
+| A2–A6 | 指标 / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：103 passed。** 本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：134 passed**（A1 新增 31 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+`ruff check` 全通过。
 
 ---
 
@@ -167,7 +169,7 @@ RatioTransform   # op = ratio + numerator + denominator
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **87 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **134 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -178,6 +180,7 @@ RatioTransform   # op = ratio + numerator + denominator
 | `tests/test_signal.py` | 11 | `signal_id` 可重推导；篡改 id 被拒；改任一被哈希字段而不重算 id 被拒；`entry_block < cutoff` 拒绝；confidence 越界拒绝；evidence 不影响 id；链上字段子集正确 |
 | `tests/test_probe_body.py` | 6 | 请求体绝不含请求级后端；`guided_json` 原样携带；导出的 schema 与实际模型定义同步；判别联合结构（F4/F5 回归） |
 | `tests/test_executor_purity.py` | 5 | 执行器目录内无 `requests/web3/random/time/os/...` 导入；签名参数顺序冻结；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
+| `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -254,6 +257,72 @@ python scripts/preflight.py --slurm scripts/a0.slurm
 
 ---
 
+## 5.2 A1 验收：PIT 工具层（已完成）
+
+**代码：** `agent/tools/`（`context.py` 纯逻辑 / `provider.py` 协议 / `journal.py` 审计 / `layer.py` 唯一入口 / `errors.py`）。
+**测试：** `tests/test_tools_pit.py`，31 条，全部通过。
+
+### 接口（冻结点）
+
+```python
+from agent.tools import ToolLayer, PITContext, ToolCallJournal, PITViolation
+
+layer = ToolLayer(
+    provider=provider,          # Provider 协议：call(method, params, block_number) -> ProviderResponse
+    headers=headers,            # BlockHeaderSource 协议：header(n) -> (block_hash, block_timestamp)
+    context=PITContext(chain_id=1, as_of_block=21_000_000),
+    journal=ToolCallJournal("runs/r1/tool_calls.jsonl"),
+    strict=True,                # False = 配置 L（故意泄漏的阳性对照）
+)
+env = layer.call("eth_getBlockByNumber", {"tag": 20_999_999})   # -> DataEnvelope
+```
+
+`ToolLayer.call` 是**全系统唯一的 RPC 出口**。顺序固定为：方法白名单 → 区块解析与 cutoff 校验 → 调 provider → 拿区块头 → 组装 `DataEnvelope` → 写 journal。被拒绝的请求在第 2 步终止，**provider 一次都不会被调到**（测试用会记录的假 provider 断言了这一点）。未知方法（如 `eth_blockNumber`）抛 `UnknownMethod`，且不写 journal——它连一次"查询尝试"都不算。
+
+### `tool_calls.jsonl` 实际写入格式
+
+由测试夹具真实生成（cutoff = 21,000,000）：
+
+```json
+{"allowed": true, "args": {"tag": 20999999}, "as_of_block": 21000000, "request_hash": "0x9d50…8bcc", "response_hash": "0x1adb…88e1", "seq": 1, "tool": "eth_getBlockByNumber"}
+{"allowed": false, "args": {"tag": "latest"}, "as_of_block": 21000000, "reason": {"code": "PITViolation", "cutoff": 21000000, "reason": "tag:unpinned_tag", "requested": "latest"}, "request_hash": "0x47ec…bfbf", "response_hash": null, "seq": 2, "tool": "eth_getBlockByNumber"}
+```
+
+字段集是 Gate 0 冻结的七个：`seq, tool, args, as_of_block, allowed, request_hash, response_hash`，拒绝行额外带 `reason`。**没有时间戳**——同一输入必须能逐字节重放出同一份 journal，区块高度已经提供了有意义的顺序。`response_hash` 哈希的是节点返回的**原始字节**，不是我们重新序列化的 JSON。
+
+**一个实现中发现的真问题：** 被拒绝的请求本身可能是不可哈希的（例如 `{"tag": 1.5}`）。最早的实现直接在 journal 里调 `sha256_payload(request)`，于是这个拒绝会抛 `FloatInPayload`，**越界请求反而没有留下审计记录**。修法是 `_request_hash()`：先试 JCS，失败则把非规范叶子替换成 `repr` 再哈希。拒绝行的 hash 只需确定性，不需要第三方重放；允许行仍然由 envelope 校验器保证 float-free。对应测试 `test_rejection_of_unhashable_input_still_gets_a_deterministic_hash`。
+
+### `PITViolation` 实例
+
+```python
+>>> layer.call("eth_getBlockByNumber", {"tag": "latest"})
+PITViolation: eth_getBlockByNumber requested 'latest' beyond cutoff 21000000 (tag:unpinned_tag)
+
+>>> exc.as_journal_reason()
+{"code": "PITViolation", "reason": "tag:unpinned_tag",
+ "requested": "latest", "cutoff": 21000000}
+```
+
+`reason` 的取值是固定的机器可读码，报告里可以直接分组统计：
+`tag:unpinned_tag` / `tag:after_cutoff` / `tag:missing` / `tag:negative` / `tag:unparseable` / `tag:type=<T>` / `fromBlock:*` / `toBlock:*` / `range:unbounded` / `range:inverted`。
+
+### 验收结果（非对称判据）
+
+| 判据 | 结果 |
+|---|---|
+| 越界查询 100% 拒绝并记录 | ✅ 5 个保留标签 × 全部方法；`cutoff+1` 的 int / hex / 十进制字符串三种写法；负数、float、bool、`None`、列表、字典；缺失 tag；`eth_getLogs` 无界 / 倒置 / `toBlock` 越界 / `fromBlock` 是标签 —— 全部拒绝，且 provider 零调用 |
+| 正常查询返回 `DataEnvelope` | ✅ 整型 / hex / 十进制字符串 tag；`tag == cutoff` 允许；`eth_getLogs` 信封锚定在 `toBlock`；区块头按高度缓存，同高度只取一次 |
+
+### 配置 L（阳性对照）
+
+`strict=False` 时越界查询被**放行**，但 journal 行标 `"leaky": true`，信封的 `block_number` 就是越界的那个高度。L 存在的唯一目的，是让验证器（C 线的 L0–L3）有一个"已知脏"的输入可以测检出率——没有它，"检出率 100%"可能只是没有脏数据。
+
+### 与计划的偏差
+
+无。仅补充了一处计划没写死的实现细节：`eth_getLogs` 的信封高度取 `toBlock`（最后一个可能被观察到的块），而不是 `fromBlock`。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型 `meta-llama/Llama-3.1-8B-Instruct` 下载被拒（HTTP 401）
@@ -288,9 +357,9 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 
 | 编号 | 任务 | 计划日期 | 依赖 |
 |---|---|---|---|
-| A0 | 收 A0 结果，记 cutoff 与 `model_id` | 11-11 ~ 11-12 | 本作业 |
-| A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | G2 |
-| A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | A1 |
+| A0 | 收 A0 结果，记 cutoff 与 `model_id` | 11-11 ~ 11-12 | ✅ 已完成 |
+| A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | ✅ 已完成（§5.2） |
+| A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | **下一个**，依赖 A1 |
 | A3 | `MetricsTable` 确定性构建器 | 11-17 | A2 |
 | A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | A0, G2 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | G4, A3 |
