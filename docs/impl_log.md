@@ -15,9 +15,10 @@
 | **G5** | JCS conformance vectors | ✅ 9 组向量通过 | `schemas/vectors/jcs.json` |
 | **A0** | vLLM 服务 + guided JSON + schema 通过率 | ✅ **100%（20/20）**，unguided 0% | 见 §5 |
 | **A1** | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | ✅ 已完成 | 越界 100% 拒绝，见 §5.2 |
-| A2–A6 | 指标 / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
+| **A2** | 6 个基础指标 + 3 个派生量 + 定点标度 | ✅ 已完成 | 手算对照，见 §5.3 |
+| A3–A6 | MetricsTable / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：134 passed**（A1 新增 31 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：167 passed**（A1 新增 31 个，A2 新增 33 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 `ruff check` 全通过。
 
 ---
@@ -169,7 +170,7 @@ RatioTransform   # op = ratio + numerator + denominator
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **134 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **167 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -180,6 +181,7 @@ RatioTransform   # op = ratio + numerator + denominator
 | `tests/test_signal.py` | 11 | `signal_id` 可重推导；篡改 id 被拒；改任一被哈希字段而不重算 id 被拒；`entry_block < cutoff` 拒绝；confidence 越界拒绝；evidence 不影响 id；链上字段子集正确 |
 | `tests/test_probe_body.py` | 6 | 请求体绝不含请求级后端；`guided_json` 原样携带；导出的 schema 与实际模型定义同步；判别联合结构（F4/F5 回归） |
 | `tests/test_executor_purity.py` | 5 | 执行器目录内无 `requests/web3/random/time/os/...` 导入；签名参数顺序冻结；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
+| `tests/test_metrics.py` | 33 | 9 个指标的定义与手算对照（ETH/USDC $400、WBTC/USDC $62,500）；窗口左开；swap 按自身块定价；缺样本 `DataIncomplete`；z-score 的 ddof=0 与零方差；定点半偶舍入与按标度往返 |
 | `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
@@ -323,6 +325,75 @@ PITViolation: eth_getBlockByNumber requested 'latest' beyond cutoff 21000000 (ta
 
 ---
 
+## 5.3 A2 验收：指标集与定点标度（已完成）
+
+**代码：** `agent/metrics/`（`definitions.py` 定义 / `base.py` 测量 / `derived.py` 派生）。
+**测试：** `tests/test_metrics.py`，33 条，全部通过。
+
+### 接口
+
+```python
+from agent.metrics import PoolSnapshot, PriceSeries, Swap
+from agent.metrics import spot_price, liquidity_depth_usd, price_momentum
+from agent.metrics import dex_volume_usd, net_flow_usd, borrow_rate
+from agent.metrics import liquidity_change, windowed_z, to_table_value
+
+snapshot = PoolSnapshot(block_number=..., sqrt_price_x96=..., liquidity=...,
+                        decimals0=6, decimals1=18, base_is_token0=False)
+prices = PriceSeries([(block, Decimal("...")), ...])
+spot_price(snapshot)                                   # Decimal
+dex_volume_usd(swaps, prices, end_block=..., window_blocks=3600)
+to_table_value("spot_price", Decimal("400"))           # 400_000_000
+```
+
+**分工**：Track B 只负责把链上事件解码成 `Swap` / `PoolSnapshot`；指标计算全在 A 线，纯函数、无网络。验证器重算时可以用**自己的解码器**喂同一批原始响应——解码与度量被刻意拆成两段，否则"第三方可复现"会退化成"信任我们的解码器"。
+
+### 9 个指标与定点标度
+
+执行器的 `MetricsTable.value()` 只暴露整数（浮点无法 bit-exact 重放），所以每个指标必须声明标度：
+
+| 指标 | 类型 | 单位 | 标度 | 窗口 |
+|---|---|---|---|---|
+| `spot_price` | 基础 | USD / base | 1e-6 | 无 |
+| `price_momentum` | 基础 | 比例 | 1e-9 | 3600 / 7200 |
+| `dex_volume_usd` | 基础 | USD | 1e-2 | 3600 / 7200 |
+| `liquidity_depth` | 基础 | USD | 1e-2 | 无 |
+| `net_flow_usd` | 基础 | USD | 1e-2 | 3600 / 7200 |
+| `borrow_rate` | 基础 | 年化比例 | 1e-9 | 无 |
+| `liquidity_change` | 派生 | 比例 | 1e-9 | 3600 / 7200 |
+| `net_flow_z` | 派生 | z | 1e-9 | 3600 / 7200 |
+| `volume_z` | 派生 | z | 1e-9 | 3600 / 7200 |
+
+标度选得让现实量级离 JCS 的 2^53 上限很远：$10 亿成交量按 1e-2 存是 1e11，不是 1e17。舍入固定为 **half-to-even**，写入方与验证器之间不能漂移。
+
+### 两条必须在报告里写明的计算约定
+
+1. **每笔 swap 按它自己所在块的价格计价**（取该块之前最近的采样价），不是按窗口末端价。用末端价会让 `dex_volume_usd` 取决于"窗口恰好收在哪里"——而窗口终点是分析师看到价格路径之后才选的，这是一种隐蔽的 look-ahead。
+2. **窗口左开右闭** `(end − W, end]`。相邻窗口因此严格划分历史，不会重复计块；这也是 `net_flow_z` 能拿"互不重叠的历史窗口"做基准的前提。
+
+### 手算对照（验收判据）
+
+| 场景 | 构造 | 期望 |
+|---|---|---|
+| ETH/USDC @ $400 | `sqrtPriceX96 = 50000·2^96`（因 `P_raw = 2.5e9 = 50000²`） | `spot_price = 400`；`liquidity_depth = 4e7` |
+| WBTC/USDC @ $62,500 | `sqrtPriceX96 = 25·2^96`（因 `P_raw = 625`） | `spot_price = 62,500`；`liquidity_depth = 5e13` |
+| 动量 | 100 → 120，W = 200 | `0.2` |
+| 成交量 | 3 笔 swap，按块价 100/100/120 | `390` |
+| 净流入 | 同上，卖为负 | `290` |
+| z-score | 窗口和 `[100, 290]` | 均值 195、std 95 → `z = 1` |
+
+### 实现中撞到的两个真问题
+
+1. **`Decimal` 上下文精度吃掉了 160 位 `sqrtPriceX96`。** 最初 `raw_price = Decimal(sqrt)^2 / 2^192`，看似精确，但 `Decimal ** 2` 会按 `prec=60` 舍入，于是 $400 变成 `400.000…0001` 这种带尾差的值，所有等值断言和验证器重放都会和手算对不上。改成 `Fraction` 保留整数分子分母，只在最后转一次 `Decimal`。**这类误差不会被任何"结果看起来对"的检查发现**，只有手算对照的精确等值断言能抓到。
+2. **深度公式多开了一次根号。** `sqrtPriceX96 / 2^96` 已经是 √P，第一版又对其 `sqrt()`，结果差了若干个量级，测试直接抓到（8.9e9 vs 4e7）。
+
+### 与计划的偏差
+
+- 计划只写 `liquidity_depth` = "`liquidity()` 与当前 tick 附近储备"，没给公式。这里固定为**活跃区间虚拟储备的 USD 价值** `2·L·√P`（换成报价币计价），并在文档里声明它是局部深度、不是全簿深度。
+- 计划把 `net_flow_z` / `volume_z` 列为"派生量"，未定义统计口径；这里固定为**总体标准差（ddof=0）**、对最近 `count` 个互不重叠窗口做 z，零方差视为 `DataIncomplete` 而不是 0。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -356,8 +427,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 |---|---|---|---|
 | A0 | 收 A0 结果，记 cutoff 与 `model_id` | 11-11 ~ 11-12 | ✅ 已完成 |
 | A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | ✅ 已完成（§5.2） |
-| A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | **下一个**，依赖 A1 |
-| A3 | `MetricsTable` 确定性构建器 | 11-17 | A2 |
+| A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | ✅ 已完成（§5.3） |
+| A3 | `MetricsTable` 确定性构建器 | 11-17 | **下一个**，依赖 A2 |
 | A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | A0, G2 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | G4, A3 |
 | A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5 |
