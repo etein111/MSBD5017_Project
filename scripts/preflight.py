@@ -147,6 +147,15 @@ def _request_shape() -> str:
     return "guided_json only"
 
 
+@check("A4 probe dry-run")
+def _a4_probe_dry_run() -> str:
+    sys.path.insert(0, str(REPO / "scripts"))
+    import a4_probe  # noqa: PLC0415
+
+    assert a4_probe.dry_run() == 0
+    return f"{len(a4_probe.TABLES)} tables, N={a4_probe.N}"
+
+
 @check("model weights present and complete")
 def _model_present() -> str:
     model_dir = Path("/scratch/mscbdtspod2026/cyeah/m5017/models/Qwen2.5-7B-Instruct")
@@ -249,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     _xgrammar_compiles()
     _xgrammar_tokenizer()
     _request_shape()
+    _a4_probe_dry_run()
     _model_present()
     _slurm_headers(args.slurm)
     _gpu_budget(args.slurm)
