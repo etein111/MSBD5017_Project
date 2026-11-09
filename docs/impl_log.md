@@ -16,9 +16,10 @@
 | **A0** | vLLM 服务 + guided JSON + schema 通过率 | ✅ **100%（20/20）**，unguided 0% | 见 §5 |
 | **A1** | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | ✅ 已完成 | 越界 100% 拒绝，见 §5.2 |
 | **A2** | 6 个基础指标 + 3 个派生量 + 定点标度 | ✅ 已完成 | 手算对照，见 §5.3 |
-| A3–A6 | MetricsTable / Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
+| **A3** | `MetricsTable` 确定性构建器 | ✅ 已完成 | 见 §5.4 |
+| A4–A6 | Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：167 passed**（A1 新增 31 个，A2 新增 33 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：193 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 `ruff check` 全通过。
 
 ---
@@ -170,7 +171,7 @@ RatioTransform   # op = ratio + numerator + denominator
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **167 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **193 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -181,6 +182,7 @@ RatioTransform   # op = ratio + numerator + denominator
 | `tests/test_signal.py` | 11 | `signal_id` 可重推导；篡改 id 被拒；改任一被哈希字段而不重算 id 被拒；`entry_block < cutoff` 拒绝；confidence 越界拒绝；evidence 不影响 id；链上字段子集正确 |
 | `tests/test_probe_body.py` | 6 | 请求体绝不含请求级后端；`guided_json` 原样携带；导出的 schema 与实际模型定义同步；判别联合结构（F4/F5 回归） |
 | `tests/test_executor_purity.py` | 5 | 执行器目录内无 `requests/web3/random/time/os/...` 导入；签名参数顺序冻结；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
+| `tests/test_metrics_table.py` | 26 | 15 列顺序固定；表必须止于 cutoff；网格缺块/重复/跨 cutoff 的 swap/缺 borrow rate 全部拒绝；历史不足报 `DataIncomplete`；成交量与手算一致；swap 输入乱序后 hash 不变；payload 无 float；系列全为 int |
 | `tests/test_metrics.py` | 33 | 9 个指标的定义与手算对照（ETH/USDC $400、WBTC/USDC $62,500）；窗口左开；swap 按自身块定价；缺样本 `DataIncomplete`；z-score 的 ddof=0 与零方差；定点半偶舍入与按标度往返 |
 | `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
 
@@ -394,6 +396,64 @@ to_table_value("spot_price", Decimal("400"))           # 400_000_000
 
 ---
 
+## 5.4 A3 验收：`MetricsTable` 确定性构建器（已完成）
+
+**代码：** `agent/metrics/table.py`（`MetricsTable` + `build_table`）。
+**测试：** `tests/test_metrics_table.py`，26 条，全部通过。
+
+### 接口
+
+```python
+from agent.metrics import build_table
+
+table = build_table(
+    asset="WETH",
+    as_of_block=30_000,
+    snapshots=[PoolSnapshot(...), ...],   # 每 100 块一个，必须连续、末块 == as_of_block
+    swaps=[Swap(...), ...],               # 全部 ≤ as_of_block
+    borrow_rates={block: ray, ...},       # 每个采样块一条
+    z_count=4,                            # 默认 Z_HISTORY_WINDOWS
+)
+table.value("dex_volume_usd", 7200)       # int，定点
+table.series("spot_price")                # tuple[int, ...]，最旧→最新，末点 = cutoff
+table.table_hash()                        # JCS + SHA-256
+table.columns()                           # 15 列，顺序固定
+```
+
+`MetricsTable` 满足 G4 冻结的 `agent.executor.MetricsTable` 协议（已加 `@runtime_checkable`，测试里直接 `isinstance`）。
+
+### 确定的四件事
+
+| 性质 | 做法 | 为什么 |
+|---|---|---|
+| **固定列** | `METRIC_SPECS` 顺序 × `WINDOWS`，共 15 列；每列声明 scale 与 unit | 列序变了 hash 就变，不能靠"约定" |
+| **整数** | 全部经 `to_table_value` 定点化；payload 里不允许出现 float | 浮点让 L2 重放依赖 FP 舍入 |
+| **单一时间轴** | 所有序列共用同一组采样块，最旧→最新，末点恰好是 cutoff | 变换的"窗口"必须在同一网格上；表若越过 cutoff，PIT 主张就没了 |
+| **确定性求和** | swap 先按 `(block, side, amount)` 排序再累加 | `Decimal` 在 prec=60 下加法有序性会影响末位，排序让结果与调用方给的顺序无关 |
+
+### 历史需求
+
+z 分数要拿 `z_count` 个互不重叠窗口做基准，所以表在首个可用样本之前需要 `z_count × max(WINDOWS)` 块历史。默认 `z_count = 4`、`max(WINDOWS) = 7200` → **28,800 块（289 个采样点）**。给少了直接报 `DataIncomplete` 并写出缺口，不会悄悄生成一条更短、含义不同的序列。
+
+### 一个必须现在知道的风险（构建失败 vs 零值）
+
+派生量在某些窗口下是**未定义**的：净流入在买卖完全抵消时为 0，若 z_count 个窗口的净流入全等（例如全为 0），方差为 0，z 不存在。当前实现选择**构建失败**（`DataIncomplete`），而不是写 0：
+
+- 写 0 会让"恰好等于均值"和"没有交易/完全对冲"落在同一个格子里，执行器无法区分；
+- 计划 §C.3 的规则本来就是"缺失不插值，该信号标记 `DATA_INCOMPLETE`"。
+
+代价是**一个安静的窗口会让整张表建不出来**，因此该 cutoff 不产出信号。对 ETH/USDC 这类深池的 12/24 小时窗口，零成交几乎不可能；但这是真实存在的脆弱点，A5 必须把它作为 `DATA_INCOMPLETE` 的一条失败路径显式处理并在统计里分开计数，不能让它悄悄变成"没有信号"。若实盘期频繁触发，退路是把 `net_flow_z` 从该配置的条件里去掉（`volume_z` 不受净额对冲影响）。
+
+### 测试反映出的问题
+
+第一版测试夹具用"买卖同额"，净流入在每个窗口都是 0 → 方差为 0 → 建表直接失败。这不是测试写错，而是上面那条风险的第一次真实暴露，所以把夹具改成买卖不对称，并把该行为写进了 §5.4 而不是绕过去。
+
+### 与计划的偏差
+
+无。计划的 A3 判据是"列名/顺序/类型固定；序列化 hash 稳定"，两条都有对应测试。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -428,8 +488,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A0 | 收 A0 结果，记 cutoff 与 `model_id` | 11-11 ~ 11-12 | ✅ 已完成 |
 | A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | ✅ 已完成（§5.2） |
 | A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | ✅ 已完成（§5.3） |
-| A3 | `MetricsTable` 确定性构建器 | 11-17 | **下一个**，依赖 A2 |
-| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | A0, G2 |
+| A3 | `MetricsTable` 确定性构建器 | 11-17 | ✅ 已完成（§5.4） |
+| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | **下一个**；已具备 A0 + G2 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | G4, A3 |
 | A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5 |
 

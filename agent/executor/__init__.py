@@ -21,8 +21,9 @@ the body lands in A5 (2026-11-20 ~ 11-22).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol, Sequence
+from typing import Protocol, runtime_checkable
 
 from schemas.canon import code_hash
 from schemas.plan import SignalPlan
@@ -34,6 +35,7 @@ EXECUTOR_VERSION = "executor/1.0"
 _PACKAGE_DIR = Path(__file__).resolve().parent
 
 
+@runtime_checkable
 class MetricsTable(Protocol):
     """Read-only view the executor is allowed to touch.
 

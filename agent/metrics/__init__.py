@@ -30,6 +30,7 @@ from .definitions import (
     spec,
 )
 from .derived import liquidity_change, rolling_window_sums, windowed_z, zscore
+from .table import Column, MetricsTable, build_table
 
 __all__ = [
     "BASE_METRICS",
@@ -42,8 +43,11 @@ __all__ = [
     "MetricSpec",
     "PoolSnapshot",
     "PriceSeries",
+    "Column",
+    "MetricsTable",
     "Swap",
     "borrow_rate",
+    "build_table",
     "dex_volume_usd",
     "from_fixed",
     "liquidity_change",
