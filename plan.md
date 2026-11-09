@@ -27,7 +27,7 @@
 | D5 | 部署链 | Sepolia L1 测试网 |
 | D6 | 报告语言 | **英文** |
 | D7 | 成员信息 | Member 1 叶川（21317834）；Member 2 张歆洁（21360788，数据）；Member 3 张沛（21321823，验证） |
-| D8 | 模型选型 | **7B 级、不微调**；主模型 **Llama 3.1-8B-Instruct**（模型卡 cutoff = 2023-12，IS/OOS 论证最硬），Qwen2.5-7B-Instruct 作稳健性检查；见 §E.1.1 |
+| D8 | 模型选型 | **7B 级、不微调**；主模型 **Qwen2.5-7B-Instruct**（官方 cutoff 口径「2024 年」，配合 2025 Q4 的 OOS 窗口仍成立）；Llama 3.1-8B 因 gated 权重无法获得授权，已排除；见 §E.1.1 |
 | D9 | 人力投入 | 每人**每天约 2 小时**（AI 辅助开发），周末不停。单位统一为 **1 工作块 = 2 小时**；21 天中每人可用 19 块（Gate 0 占 2 块） |
 
 **三个必须分开的机制：**
@@ -793,17 +793,17 @@ perf_c = (directional_hit_rate, mean_forward_return)
 | 试验计数 | B/C 的 N 来自链上 `trialIndex`；A 的 N 来自运行日志（自报，明确标注） |
 | 功效 | N=104（有效日 ~26）；命中率 52% 时名义 95% CI 约 ±9.6%，按有效日算约 ±19%。只能检测极大效应；报告明确写出，不做显著性主张 |
 
-**为什么 IS 用 2023 Q4：** 这是为了让 IS 真正落在模型的训练数据里。以 Llama 3.1-8B（模型卡 cutoff = 2023-12）为例，2023 Q4 是"模型可能记住"的窗口，2025 Q4 是"模型没记忆"的窗口；IS/OOS 差才有泄漏含义。两窗口都取 Q4，消除季节性；但相隔两年，regime 差异仍是已知混淆，用 L 正对照分离泄漏效应。
+**为什么 IS 用 2023 Q4：** 这是为了让 IS 真正落在模型的训练数据里。以 Qwen2.5-7B-Instruct（官方口径 cutoff = 2024 年）为例，2023 Q4 是"模型可能记住"的窗口，2025 Q4 是"模型没记忆"的窗口；IS/OOS 差才有泄漏含义。两窗口都取 Q4，消除季节性；但相隔两年，regime 差异仍是已知混淆，用 L 正对照分离泄漏效应。
 
 **cutoff 与窗口的联动规则（A0 确认 cutoff 后执行）：**
 
 | 主模型 cutoff | IS 窗口 | 说明 |
 |---|---|---|
-| ≤ 2024-01（Llama 3.1-8B） | 2023 Q4 | 训练期内的最后一个完整 Q4 |
-| 2024-01 ~ 2025-09（Qwen2.5 系列，官方只给到"2024 年"，A0 探测确认） | 2023 Q4 不变 | 已在训练期内；保持两窗口同为 Q4，季节性控制优先 |
+| ≤ 2024-01 | 2023 Q4 | 训练期内的最后一个完整 Q4 |
+| 2024-01 ~ 2025-09（Qwen2.5 系列，官方口径「2024 年」） | 2023 Q4 不变 | 已在训练期内；保持两窗口同为 Q4，季节性控制优先 |
 | ≥ 2025-12 | 2024 Q4 | 否则 2025 Q4 也落进训练期，OOS 失效——此时需换模型 |
 
-主模型已定为 Llama 3.1-8B（cutoff 由模型卡明确给出，2023-12）。若 A0 的日期敏感探测发现实际权重与模型卡不符（例如能答出 2024 年事件），则改用 Qwen2.5-7B 并按其实际 cutoff 重查上表。**OOS 固定 2025 Q4，不随 cutoff 移动。**
+主模型为 Qwen2.5-7B-Instruct，官方 cutoff 口径是「2024 年」（**粒度到年，不是到月**），因此报告只能声明"2023 Q4 在训练期内、2025 Q4 在其后"，不能给出更细的边界。A0 的日期敏感探测只作定性参考：模型对自身 cutoff 的自述不可靠（实测它自称 2023 年 10 月，还编造了不存在的升级名），**不进入论证链**。**OOS 固定 2025 Q4，不随 cutoff 移动。**
 
 **Trial deflation：**
 
@@ -876,9 +876,9 @@ DSR = Φ( (SR − SR0) * sqrt(N−1) / sqrt(1 − γ3*SR + (γ4−1)/4*SR^2) )
 
 | 角色 | 模型 | 理由 |
 |---|---|---|
-| 主模型 | **Llama 3.1-8B-Instruct** | 模型卡明确 cutoff = 2023-12，IS/OOS 论证最硬；7B 级、单卡 H800 可服务 |
-| 稳健性检查 | **Qwen2.5-7B-Instruct** | JSON 更稳；官方只给到"2024 年"的 cutoff（A0 探测确认），用于检验结论不依赖单一模型 |
-| 可选对照 | 闭源 API（30–50 次调用） | 用 $50 预算做"结论是否依赖模型"的抽查 |
+| 主模型 | **Qwen2.5-7B-Instruct** | 开放权重、无需授权、单卡 H800 可服务；A0 实测 guided JSON 通过率 20/20；官方 cutoff 口径「2024 年」 |
+| ~~主模型（原定）~~ | ~~Llama 3.1-8B-Instruct~~ | 模型卡 cutoff = 2023-12 论证最硬，但权重为 HF gated repo，授权无法获得（HTTP 401），**已排除** |
+| 稳健性检查（可选） | 同族 Qwen2.5-3B-Instruct，或闭源 API（30–50 次调用） | 检验结论不依赖单一模型；受 GPU 分钟预算约束，仅在预算允许时做 |
 
 **关键：不要微调。** 微调会（a）改变训练截止时间，污染 IS/OOS 论证；（b）让复现依赖训练脚本与数据；（c）引入新的泄漏面。用 off-the-shelf instruct 模型 + **guided JSON decoding**（vLLM 的 `guided_json` / xgrammar）即可把 schema 通过率推到接近 100%。
 
@@ -1269,7 +1269,7 @@ gantt
 2. **A clean attribution design.** Three configurations on identical data — **A** (free-form, no PIT), **B** (typed `SignalPlan`, PIT-enforced, off-chain), **C** (B's exact artifacts, on-chain committed). B vs C isolates anchoring; A vs B captures the combined cost of PIT plus output contract. A deliberately leaky **L** config serves as a positive control for the verifier.
 3. **A stated boundary.** We separate what commitment proves (a hash existed before a block) from what it does not (the data was used, the reasoning is sound, the weights contain no memory). Model weights are explicitly outside the audited surface.
 
-**System.** A PIT-guarded tool layer over Ethereum archive RPC writes every query into a content-addressed `DataEnvelope`; a builder emits a hashed `DatasetManifest`; a 7B open-weight model (Llama 3.1-8B-Instruct, documented cutoff 2023-12, **no fine-tuning**, guided JSON) emits a typed `SignalPlan` within a whitelisted DSL; a pure Python executor turns the plan into a signal, so replay is bit-exact; a Solidity contract on Sepolia timestamps the manifest root, plan hash, signal hash, cutoff block hash and entry/horizon blocks before the outcome is observable.
+**System.** A PIT-guarded tool layer over Ethereum archive RPC writes every query into a content-addressed `DataEnvelope`; a builder emits a hashed `DatasetManifest`; a 7B open-weight model (Qwen2.5-7B-Instruct, official knowledge cutoff "2024", **no fine-tuning**, guided JSON) emits a typed `SignalPlan` within a whitelisted DSL; a pure Python executor turns the plan into a signal, so replay is bit-exact; a Solidity contract on Sepolia timestamps the manifest root, plan hash, signal hash, cutoff block hash and entry/horizon blocks before the outcome is observable.
 
 **Evaluation.** Two assets (ETH, WBTC), in-sample 2023 Q4 versus out-of-sample 2025 Q4 (≈104 signals per configuration), plus a two-week live window from 2026-11-16. Metrics: verifiability rates `V_commit`/`V_partial`/`V_complete`, the in-sample minus out-of-sample gap, gas and commitment latency, and detection rate on injected timing violations.
 
@@ -1310,10 +1310,10 @@ gantt
 以下事项在 Gate 0 前逐项确认。~~删除线~~ 项已拍板，保留记录以便追溯；未划掉的仍需你确认。
 
 1. ~~课程 DDL / 开发周期~~ → **已定：3 周（2026-11-09 ~ 2026-11-29）**，按 §E.4 的 21 天排期；实盘 11-16 开始。
-2. ~~LLM provider、模型 ID、预算~~ → **已定方向：7B 级开源权重、不微调、SuperPOD 单卡 vLLM 服务**，见 §E.1.1。主模型 **Llama 3.1-8B-Instruct**（cutoff 2023-12），Qwen2.5-7B-Instruct 作稳健性检查。剩余小项在第 1 周 A0 内确认，不影响 Gate 0：
-   - 两个模型的权重访问路径（HF 镜像 / 校园网）与显存实测；
-   - 用日期敏感探测复核 Llama 的 2023-12 cutoff（防止模型卡与实际权重不符）；
-   - 若 Llama 在 guided JSON 下 schema 通过率 < 95%，先试 Qwen2.5-7B，再考虑 14B（4-bit）；不要上 70B。
+2. ~~LLM provider、模型 ID、预算~~ → **已定：Qwen2.5-7B-Instruct（主模型）、7B 级开源权重、不微调、SuperPOD 单卡 vLLM 服务**，见 §E.1.1。原定主模型 Llama 3.1-8B 因 HF gated 权重授权无法取得而排除；Qwen 已下载并在 A0 实测 guided JSON 20/20。已确认：
+   - 权重路径 `/scratch/.../models/Qwen2.5-7B-Instruct`（15 GB，14 个文件，校验通过）；
+   - guided JSON 通过率 20/20（unguided 0/20），服务形态为 OpenAI 兼容接口 + `--guided-decoding-backend xgrammar`；
+   - cutoff 只能引用官方「2024 年」口径，A0 的日期探测自述不可靠，不进入论证链。
 3. ~~A' 配置~~ → **已定：3 周周期内不做**，列为额外设计（§0.2、§E.6）。报告承认 A vs B 的混淆，用 B vs C 与 B vs L 两个干净对照支撑主结论。
 4. ~~实盘窗口~~ → **已定：2 周**（2026-11-16 ~ 2026-11-29），目标 ≥ 24 个信号；若第 1 周产物未就绪，11-16 ~ 11-17 用规则化计划兜底。
 5. ~~报告语言~~ → **已定：英文**；写作从第 2 周起与实验并行，第 3 周定稿。
@@ -1335,6 +1335,7 @@ gantt
 | ADR-6 | 不做 zk / TEE / ERC-8004 reputation | 成本不匹配；信任假设与叙事冲突；reputation 可被 Sybil 操纵 | zkML：LLM 不可行；TEE：硬件信任 |
 | ADR-7 | 用泄漏注入 L 作正对照 | IS/OOS 差不能单独证明泄漏 | 只报告 IS/OOS：无法区分泄漏与过拟合 |
 | ADR-8 | 失败分类学 + 双 provider | 避免把基础设施问题误判为篡改 | 单一 provider：无法区分 |
+| ADR-9 | 主模型改为 Qwen2.5-7B-Instruct | Llama 3.1-8B 权重为 HF gated repo，授权无法取得；Qwen 开放权重、A0 实测 guided JSON 20/20 | 坚持 Llama：无法下载，项目无法开始；换 14B：下载与推理成本上升，cutoff 同样只有年粒度 |
 
 ---
 

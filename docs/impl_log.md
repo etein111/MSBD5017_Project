@@ -325,24 +325,21 @@ PITViolation: eth_getBlockByNumber requested 'latest' beyond cutoff 21000000 (ta
 
 ## 6. 阻塞项（需要人决定）
 
-### B1 · 主模型 `meta-llama/Llama-3.1-8B-Instruct` 下载被拒（HTTP 401）
+### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
 
-计划的 D8 把 Llama 3.1-8B 定为**主模型**，理由是模型卡明确写 cutoff = 2023-12，IS/OOS 论证最硬。但它是 HF 上的 **gated repo**：
+计划的 D8 原定 `meta-llama/Llama-3.1-8B-Instruct` 为主模型，理由是模型卡明确写 cutoff = 2023-12，IS/OOS 论证最硬。但它是 HF gated repo，且**授权无法取得**（HTTP 401；不是 token 配置问题）。**已定：改用 `Qwen2.5-7B-Instruct`，D8 与 §E.1.1 已同步修改。**
 
-```
-meta-llama/Llama-3.1-8B-Instruct/resolve/main/config.json  ->  401
-Qwen/Qwen2.5-7B-Instruct/resolve/main/config.json          ->  200
-```
+这一改动对设计的影响，逐条说清楚：
 
-集群上没有 `HF_TOKEN`，也没有缓存的授权。
+| 项 | 影响 |
+|---|---|
+| IS/OOS 窗口 | **不变**。2023 Q4 仍在训练期内，2025 Q4 仍在其后。计划表本来就为 Qwen 写好了这一行（cutoff「2024 年」→ IS 保持 2023 Q4） |
+| cutoff 的精度 | **变弱**。Llama 给到月（2023-12），Qwen 官方只给到年（「2024」）。报告只能声明"2023 Q4 在训练期内、2025 Q4 在其后"，不能给出更细边界；因此 IS/OOS 差不能被解读为"精确的泄漏边界" |
+| A0 实测 | **更强**。Qwen 在 guided JSON 下 20/20，unguided 0/20——主模型本来就是唯一跑通过 schema 的模型 |
+| 跨模型稳健性检查 | **失去**。原计划用 Qwen 交叉验证 Llama；现在只剩单模型。可选补一个同族小模型（Qwen2.5-3B）或闭源 API 抽查，受 19,194 GPU·min 预算约束，只在有余量时做 |
+| 报告写法 | 必须在 limitation 里写明：模型权重不在审计面内，且主模型 cutoff 只有年粒度。这本来就是 §"What this will and will not show" 的内容 |
 
-**三条路：**
-
-1. **（推荐）** 你在 HuggingFace 上接受 Meta 的 license，生成一个 read token，我配到集群的 `~/.cache/huggingface/token`（或环境变量）。半小时内可完成。
-2. 先用 `Qwen2.5-7B-Instruct` 跑通全链路（已下载），Llama 到位后再补做一次主模型实验。官方只给到"2024 年"的 cutoff，比 Llama 弱，但配合 2025 Q4 的 OOS 窗口仍可用。
-3. 换别的开放权重模型（如 `Qwen2.5-14B-Instruct`），但同样面临 cutoff 表述模糊的问题。
-
-**在 B1 解决前，A0 的探测用的是 Qwen2.5-7B。** 这不阻塞开发，只影响最终实验用哪个模型。
+一句话：**没有阻塞，损失的是 cutoff 的精度和一次跨模型对照，不是实验本身。**
 
 ### B2 · Gate 0 还需要三人 review
 
