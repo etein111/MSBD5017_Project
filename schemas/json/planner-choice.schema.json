@@ -35,8 +35,8 @@
       "type": "string"
     },
     "theta": {
-      "description": "threshold in the template's unit; checked against its range after generation",
-      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+      "description": "threshold in the template's unit, at most 9 fractional digits; checked against its range after generation",
+      "pattern": "^-?[0-9]{1,4}(\\.[0-9]{1,9})?$",
       "title": "Theta",
       "type": "string"
     }

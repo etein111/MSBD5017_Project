@@ -35,11 +35,16 @@ class PlanChoice(BaseModel):
     schema_version: Literal["planner-choice/1.0"] = SCHEMA_VERSION
     template_id: TemplateId
     direction: Literal["BUY", "SELL"]
+    # Digits are bounded in the grammar itself. An open-ended [0-9]+ let Qwen
+    # expand 0.02 into its exact binary expansion and repeat a digit run until
+    # max_tokens cut the JSON (job 765534); bounding the fractional digits makes
+    # that path unrepresentable rather than merely unlikely.
     theta: str = Field(
         ...,
-        pattern=r"^-?[0-9]+(\.[0-9]+)?$",
+        pattern=r"^-?[0-9]{1,4}(\.[0-9]{1,9})?$",
         description=(
-            "threshold in the template's unit; checked against its range after generation"
+            "threshold in the template's unit, at most 9 fractional digits; "
+            "checked against its range after generation"
         ),
     )
     reasoning_text: str = Field(default="", max_length=800)

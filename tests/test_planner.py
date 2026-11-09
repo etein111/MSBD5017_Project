@@ -136,6 +136,18 @@ def test_non_decimal_threshold_is_rejected(bad):
         PlanChoice(template_id="flow_pressure", direction="BUY", theta=bad)
 
 
+def test_unbounded_decimal_expansion_is_rejected():
+    """Job 765534: Qwen expanded 0.02 into its binary expansion and looped.
+
+    The grammar must make that unrepresentable, not merely unlikely.
+    """
+    loop = "0.0200000000000000048828125" + "0000000048828125" * 5
+    with pytest.raises(ValidationError):
+        PlanChoice(template_id="flow_pressure", direction="BUY", theta=loop)
+    # The longest legitimate spelling at these theta ranges still passes.
+    assert PlanChoice(template_id="flow_pressure", direction="BUY", theta="0.002").theta == "0.002"
+
+
 def test_out_of_range_threshold_is_rejected():
     choice = _choice("flow_pressure", theta="9.0")
     with pytest.raises(ValueError, match="outside"):

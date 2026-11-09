@@ -17,10 +17,10 @@
 | **A1** | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | ✅ 已完成 | 越界 100% 拒绝，见 §5.2 |
 | **A2** | 6 个基础指标 + 3 个派生量 + 定点标度 | ✅ 已完成 | 手算对照，见 §5.3 |
 | **A3** | `MetricsTable` 确定性构建器 | ✅ 已完成 | 见 §5.4 |
-| **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成 | 见 §5.5；GPU 通过率探针待跑 |
+| **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成（guided 20/20） | 见 §5.5 |
 | A5–A6 | 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：234 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 41 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：243 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个：planner 42 + 探针 8）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 A4 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A4 无关，留作单独的清理提交。
 
 ---
@@ -168,11 +168,29 @@ RatioTransform   # op = ratio + numerator + denominator
 
 **对 A4 的影响：** 规划器的 schema 直接引用 `schemas/json/signal-plan.schema.json`，不需要额外 prompt 说明哪个算子带哪个参数——语法已经管住了。这是"改 schema 而不是改 prompt"唯一真正有效的场合，因为约束是结构性的。
 
+### F6 · 开放的小数位数让模型在 float 的二进制展开上死循环（改动了 `planner-choice`）
+
+A4 第一次 guided 探针（作业 `765534`）**20 条全部失败**，`theta` 形如：
+
+```
+"0.02000000000000000488281250000000048828125..."
+```
+
+0.02 的精确二进制表示正是 `0.020000000000000004…`，模型在 `48828125` 上反复重复，直到 `max_tokens` 截断——连 JSON 的右引号都没有闭合。同一批 prompt 的 unguided 运行 20/20 通过，说明模型不是不会填，而是**无界文法给了它一条可以无限走下去的路径**。
+
+这和 F2 是同一个根：float 不能进哈希。这里更进一步——float 的精确展开本身会变成生成的吸引子。修法不是调大 `max_tokens`（那只是让循环晚一点被截断），而是把位数写进文法：
+
+```text
+^-?[0-9]{1,4}(\.[0-9]{1,9})?$
+```
+
+修复后重新提交（作业 `765555`）：guided 20/20，θ 恰好在文法允许的第 9 位停下（`"0.020000000"`），规范化后得到与 unguided `"0.02"` **完全相同的 `plan_hash`**——"文法收窄 → 规范化 → 哈希"这条链是通的。回归测试用这次真实产生的字符串：`tests/test_planner.py::test_unbounded_decimal_expansion_is_rejected`。
+
 ---
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **234 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **243 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -186,7 +204,8 @@ RatioTransform   # op = ratio + numerator + denominator
 | `tests/test_metrics_table.py` | 26 | 15 列顺序固定；表必须止于 cutoff；网格缺块/重复/跨 cutoff 的 swap/缺 borrow rate 全部拒绝；历史不足报 `DataIncomplete`；成交量与手算一致；swap 输入乱序后 hash 不变；payload 无 float；系列全为 int |
 | `tests/test_metrics.py` | 33 | 9 个指标的定义与手算对照（ETH/USDC $400、WBTC/USDC $62,500）；窗口左开；swap 按自身块定价；缺样本 `DataIncomplete`；z-score 的 ddof=0 与零方差；定点半偶舍入与按标度往返 |
 | `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
-| `tests/test_planner.py` | 41 | 7 个模板的 θ 范围与指标引用合法；目录 hash 稳定；模板 × 方向 14 种组合都能生成 `SignalPlan`；未知模板/多余字段/float 阈值/非十进制串全部拒绝；θ 规范化后 `plan_hash` 不变；`reasoning_text` 不进 hash；SELL 翻转比较符并右端取负（常数也镜像）；prompt 含 cutoff 与全模板、无 float/无 live tag；导出 schema 的 enum 与代码一致并在 xgrammar 下可编译 |
+| `tests/test_planner.py` | 42 | 7 个模板的 θ 范围与指标引用合法；目录 hash 稳定；模板 × 方向 14 种组合都能生成 `SignalPlan`；未知模板/多余字段/float 阈值/非十进制串/超长小数展开全部拒绝；θ 规范化后 `plan_hash` 不变；`reasoning_text` 不进 hash；SELL 翻转比较符并右端取负（常数也镜像）；prompt 含 cutoff 与全模板、无 float/无 live tag；导出 schema 的 enum 与代码一致并在 xgrammar 下可编译 |
+| `tests/test_a4_probe.py` | 8 | 探针请求体无请求级 backend（F4 回归）；3 张合成表各 15 列且全为 int；每张表的 prompt 含 cutoff/全模板/无 live tag；评分阶梯 json→schema→range→accepted 各自可触发；`--dry-run` 通过 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -477,9 +496,30 @@ z 分数要拿 `z_count` 个互不重叠窗口做基准，所以表在首个可�
 模型无法发明表里没有的指标、窗口或算子。
 
 **代价，必须知道：** A0 的 20/20 是在 `signal-plan` 文法上测的，**不能当作 A4 的通过率**。
-A4 需要一次小的 guided probe（约 5–10 GPU·min）统计 `planner-choice` 的实际通过率和 θ 字符串
-合法性。preflight 已在 CPU 侧新增校验（schema 可导出、可在 xgrammar 下编译，5/5 通过），但
-"模型能不能填对"只有 GPU 能回答——跑之前仍要先过 `scripts/preflight.py`。
+A4 单独跑了 guided probe（作业 `765555`），结果见下。
+
+### guided 探针结果（2026-11-09，作业 765555）
+
+| 指标 | guided | unguided |
+|---|---|---|
+| 结构合法（schema） | 20/20 | 20/20 |
+| accepted（schema + θ 在区间 + 能生成计划） | **20/20** | 20/20 |
+| 平均延迟 | 0.67 s（首次 7.7 s 为 xgrammar 编译） | 0.42 s |
+| 完成原因 | 全部 `stop` | 全部 `stop` |
+
+第一次作业 `765534` 是 0/20，原因和修复见 F6——这是本次探针最有价值的产出。修复后 guided 的 θ
+恰好停在文法允许的第 9 位（`"0.020000000"`），规范化后与 unguided 的 `"0.02"` 得到**同一个
+`plan_hash`**，说明两段式没有破坏确定性。
+
+**但探针暴露了第二个问题，对 A6 是硬伤：模板选择塌缩。** 20 条 guided 与 20 条 unguided
+**全部**选了 `confirmed_breakout` + `BUY` + 默认 θ=0.02，包括看跌和低波动的合成表——模型没有读
+指标，只是在抄模板目录里的默认值。贪心解码下这是可预期的，但它意味着若 A6 直接按当前 prompt 跑，
+所有 cutoff 会得到同一个计划，配置矩阵就没有比较意义。
+
+A6 之前必须做一次便宜的 prompt 消融（复用本探针，3 个变体 × 20 条，约 2–3 GPU·min）：例如要求
+`reasoning_text` 引用表中具体数值、从目录里去掉 "default"、或先判定哪条条件成立再选模板。判定标准
+**不是通过率**（已 100%），而是模板/方向分布是否随指标变化。在解决之前，A6 只能声称"planner 接口
+可用"，不能声称"策略选择符合数据"。
 
 ### 7 个模板
 
@@ -560,8 +600,9 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | ✅ 已完成（§5.2） |
 | A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | ✅ 已完成（§5.3） |
 | A3 | `MetricsTable` 确定性构建器 | 11-17 | ✅ 已完成（§5.4） |
-| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；待 GPU 探针 |
+| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；guided 20/20 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | **下一个**；G4, A3 |
-| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5 |
+| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5；**先做 prompt 消融**（§5.5 模板塌缩） |
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。
+首次作业 `765534` 的 0/20 就是这一项的真实失败（F6）；修复后 θ 稳定在 `0.020000000`，规范化后与 unguided 一致。

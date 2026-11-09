@@ -140,7 +140,7 @@ def build_request_body(messages: list[dict[str, str]], guided: dict | None) -> d
         "messages": messages,
         "temperature": 0,
         "top_p": 1,
-        "max_tokens": 400,
+        "max_tokens": 1200,
     }
     if guided is not None:
         body["guided_json"] = guided
@@ -189,7 +189,7 @@ def score(content: str, table: MetricsTable) -> tuple[str, str | None, dict[str,
 
 def _post(
     client: httpx.Client, messages: list[dict[str, str]], guided: dict | None
-) -> tuple[str, float]:
+) -> tuple[str, float, dict[str, Any]]:
     body = build_request_body(messages, guided)
     started = time.perf_counter()
     response = client.post("/chat/completions", json=body)
@@ -198,7 +198,12 @@ def _post(
         # unguided output as guided (the diagnostic mistake A0 already made).
         raise SystemExit(f"HTTP {response.status_code}: {response.text[:600]}")
     payload = response.json()
-    return payload["choices"][0]["message"]["content"], time.perf_counter() - started
+    choice = payload["choices"][0]
+    meta = {
+        "finish_reason": choice.get("finish_reason"),
+        "usage": payload.get("usage", {}),
+    }
+    return choice["message"]["content"], time.perf_counter() - started, meta
 
 
 def _run(client: httpx.Client, schema: dict | None, label: str) -> dict[str, Any]:
@@ -208,15 +213,17 @@ def _run(client: httpx.Client, schema: dict | None, label: str) -> dict[str, Any
     templates: dict[str, int] = {}
     directions: dict[str, int] = {}
     thetas: list[str] = []
+    finishes: dict[str, int] = {}
     out = OUT_DIR / f"raw_{label}.jsonl"
     with out.open("w", encoding="utf-8") as sink:
         for index in range(N):
             table = TABLES[index % len(TABLES)]
             messages = build_messages(table)
-            content, latency = _post(client, messages, schema)
+            content, latency, meta = _post(client, messages, schema)
             stage, reason, payload = score(content, table)
             stages[stage] += 1
             latencies.append(latency)
+            finishes[str(meta["finish_reason"])] = finishes.get(str(meta["finish_reason"]), 0) + 1
             if reason:
                 failures.append(reason)
             if payload:
@@ -234,6 +241,7 @@ def _run(client: httpx.Client, schema: dict | None, label: str) -> dict[str, Any
                         "content": content,
                         "parsed": payload,
                         "latency_s": round(latency, 3),
+                        **meta,
                     }
                 )
                 + "\n"
@@ -254,6 +262,7 @@ def _run(client: httpx.Client, schema: dict | None, label: str) -> dict[str, Any
         "template_counts": dict(sorted(templates.items())),
         "direction_counts": dict(sorted(directions.items())),
         "thetas": thetas,
+        "finish_reasons": dict(sorted(finishes.items())),
         "latency_s_mean": round(sum(latencies) / len(latencies), 3),
         "latency_s_max": round(max(latencies), 3),
         "guided": schema is not None,
