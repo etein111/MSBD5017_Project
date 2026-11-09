@@ -18,9 +18,10 @@
 | **A2** | 6 个基础指标 + 3 个派生量 + 定点标度 | ✅ 已完成 | 手算对照，见 §5.3 |
 | **A3** | `MetricsTable` 确定性构建器 | ✅ 已完成 | 见 §5.4 |
 | **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成（guided 20/20） | 见 §5.5 |
-| A5–A6 | 执行器 / 配置矩阵 | ⬜ 未开始 | — |
+| **A5** | 确定性执行器 `execute()` + 记录组装 | ✅ 已完成 | 见 §5.6 |
+| A6 | 配置矩阵 A/B/C/L | ⬜ 未开始 | 先做 prompt 消融（§5.5） |
 
-**测试：243 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个：planner 42 + 探针 8）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：275 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个，A5 新增 32 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 A4 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A4 无关，留作单独的清理提交。
 
 ---
@@ -61,21 +62,26 @@ JSON Schema 产物在 `schemas/json/`，由 `python -m schemas.export` 生成。
 2. **超过 2^53−1 的整数必须用十进制字符串承载。** RFC 8785 只接受能存活 IEEE-754 double 的数；1 wei 的 1 ETH 就已经越界。
 3. **观测元数据（`provider`、`fetched_at`）不进哈希。** 否则同一段链上状态会因为采集者不同而哈希不同，"第三方可重新推导"就不成立了。
 
-### 1.3 `execute()` 契约（G4）
+### 1.3 `execute()` 契约（G4，A5 修订）
 
 ```python
-def execute(plan: SignalPlan, metrics: MetricsTable, version: str) -> SignalRecord
+def execute(plan: SignalPlan, metrics: MetricsTable, version: str) -> ExecutionResult
+def build_signal_record(result, plan, *, dataset_id, dataset_root,
+                        entry_block, signal_timestamp) -> SignalRecord
 ```
 
-- 纯函数：同一 `(plan, metrics, version)` 在任意机器任意时刻产出字节相同的 `SignalRecord`；
+- 纯函数：同一 `(plan, metrics, version)` 在任意机器任意时刻产出相同的 `ExecutionResult`；
 - 无网络、无时钟、无随机、无环境变量、无文件写入 —— **由静态 import 扫描强制**（`tests/test_executor_purity.py`），不是靠自觉；
 - `version` 是参数而非全局常量：验证器重放历史信号时必须用该信号记录里的版本；
 - `codeHash = code_hash(EXECUTOR_VERSION, agent/executor/**/*.py)`；
-- 当前实现是 stub（`NotImplementedError`），A5（11-20 ~ 11-22）填。
+- **修订原因：** 原冻结的返回类型 `SignalRecord` 无法由 `(plan, metrics, version)` 构造——它需要
+  `dataset_root`、`entry_block`（cutoff 之后才决定的未来值）和 `signal_timestamp`（观察时间）。
+  现在 `execute` 只产出决策，`build_signal_record` 负责附加身份并派生 `signal_id`。调用形状
+  `execute(plan, metrics, version)` 不变。C5/B10 需要知道这条改动。
 
 ---
 
-## 2. 开发过程中发现的三个真问题
+## 2. 开发过程中发现的七个真问题
 
 这三条是本次冻结改变了计划内容的地方，需要 Track B / Track C 知晓。
 
@@ -186,11 +192,38 @@ A4 第一次 guided 探针（作业 `765534`）**20 条全部失败**，`theta` 
 
 修复后重新提交（作业 `765555`）：guided 20/20，θ 恰好在文法允许的第 9 位停下（`"0.020000000"`），规范化后得到与 unguided `"0.02"` **完全相同的 `plan_hash`**——"文法收窄 → 规范化 → 哈希"这条链是通的。回归测试用这次真实产生的字符串：`tests/test_planner.py::test_unbounded_decimal_expansion_is_rejected`。
 
+### F7 · 冻结的 `execute() -> SignalRecord` 无法纯函数实现（改动了 G4 的返回类型）
+
+Gate 0 冻结的签名是 `execute(plan, metrics, version) -> SignalRecord`。实现 A5 时发现
+`SignalRecord` 需要四个**不属于** `(plan, metrics)` 的值：
+
+- `dataset_root` 来自 `DatasetManifest`（L1 的产出）；
+- `entry_block` 是交易将落到的块，L0 只要求 `>= cutoff`，由 runner 在**看到结果之后**选定——相对
+  metrics 表是个未来值；
+- `signal_timestamp` 是观察时间，纯函数里读时钟正是 purity gate 明令禁止的；
+- `dataset_id` 同理，是数据集的标识，不是市场的函数。
+
+不改签名的话只有两条路：在 `execute` 里读全局/时钟（直接违反 G4 的纯性判据），或者塞占位值
+事后再回填（"同一输入必然同一输出"就再也无法事后验证）。两种都会把纯性从**可测试的属性**
+退化成**一句承诺**——而 C5 的重放正是靠这个属性成立的。
+
+修法（已确认）：拆成两段。
+
+```python
+execute(plan, metrics, version) -> ExecutionResult          # 决策，可由输入完全复算
+build_signal_record(result, plan, *, dataset_id, dataset_root,
+                    entry_block, signal_timestamp) -> SignalRecord   # 附加身份，派生 signal_id
+```
+
+调用形状 `execute(plan, metrics, version)` 不变，`codeHash` 的覆盖范围也不变。代价是 **C5 与 B10
+拿到的返回类型变了**：它们需要执行 `ExecutionResult` 的字段比对，再用 `build_signal_record`
+组装记录。这条必须转告 C 线（见 §5.6）。
+
 ---
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **243 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **275 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -200,12 +233,13 @@ A4 第一次 guided 探针（作业 `765534`）**20 条全部失败**，`theta` 
 | `tests/test_manifest.py` | 8 | root 可验证；篡改文件摘要即失败；`end_block > cutoff` 拒绝；区间倒置拒绝；重名拒绝；未知规范化版本拒绝；空文件表拒绝 |
 | `tests/test_signal.py` | 11 | `signal_id` 可重推导；篡改 id 被拒；改任一被哈希字段而不重算 id 被拒；`entry_block < cutoff` 拒绝；confidence 越界拒绝；evidence 不影响 id；链上字段子集正确 |
 | `tests/test_probe_body.py` | 6 | 请求体绝不含请求级后端；`guided_json` 原样携带；导出的 schema 与实际模型定义同步；判别联合结构（F4/F5 回归） |
-| `tests/test_executor_purity.py` | 5 | 执行器目录内无 `requests/web3/random/time/os/...` 导入；签名参数顺序冻结；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
 | `tests/test_metrics_table.py` | 26 | 15 列顺序固定；表必须止于 cutoff；网格缺块/重复/跨 cutoff 的 swap/缺 borrow rate 全部拒绝；历史不足报 `DataIncomplete`；成交量与手算一致；swap 输入乱序后 hash 不变；payload 无 float；系列全为 int |
 | `tests/test_metrics.py` | 33 | 9 个指标的定义与手算对照（ETH/USDC $400、WBTC/USDC $62,500）；窗口左开；swap 按自身块定价；缺样本 `DataIncomplete`；z-score 的 ddof=0 与零方差；定点半偶舍入与按标度往返 |
 | `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
 | `tests/test_planner.py` | 42 | 7 个模板的 θ 范围与指标引用合法；目录 hash 稳定；模板 × 方向 14 种组合都能生成 `SignalPlan`；未知模板/多余字段/float 阈值/非十进制串/超长小数展开全部拒绝；θ 规范化后 `plan_hash` 不变；`reasoning_text` 不进 hash；SELL 翻转比较符并右端取负（常数也镜像）；prompt 含 cutoff 与全模板、无 float/无 live tag；导出 schema 的 enum 与代码一致并在 xgrammar 下可编译 |
 | `tests/test_a4_probe.py` | 8 | 探针请求体无请求级 backend（F4 回归）；3 张合成表各 15 列且全为 int；每张表的 prompt 含 cutoff/全模板/无 live tag；评分阶梯 json→schema→range→accepted 各自可触发；`--dry-run` 通过 |
+| `tests/test_executor.py` | 31 | 条件真/假与方向；all/any；6 个比较符；rhs 为节点/整数/小数；定点标度（spot_price $2000）；窗口 mean/zscore 与手算一致；零方差→`DATA_INCOMPLETE`；rolling max/min/rank；pct_change/diff、零分母、历史不足；ratio；transform 链；窗口必须是采样间隔整数倍；资产/cutoff/未知指标/缺列的配置错误；200 组随机输入的属性测试（不抛异常、无 NaN、可重复）；`build_signal_record` 的 id 可重推导、entry<cutoff 与跨计划复用被拒 |
+| `tests/test_executor_purity.py` | 6 | 执行器目录无网络/时钟/随机导入；`execute` 签名与返回类型（G4 修订后为 `ExecutionResult`）；`build_signal_record` 签名；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -565,6 +599,101 @@ schemas 5 个、xgrammar 5/5、vLLM 请求体仍只带 `guided_json`。
 
 ---
 
+## 5.6 A5 验收：确定性执行器（已完成）
+
+### 接口
+
+```python
+from agent.executor import (
+    ExecutionResult, ExecutorError, MetricsTable,
+    build_signal_record, execute,
+)
+
+result = execute(plan, table, EXECUTOR_VERSION)          # 纯函数
+record = build_signal_record(
+    result, plan,
+    dataset_id="weth-2026q4", dataset_root=manifest.root,
+    entry_block=cutoff + 1, signal_timestamp="2026-11-20T00:00:00Z",
+)
+```
+
+`MetricsTable` protocol 在 A3 的基础上增加了 `interval: int`（采样间隔，块）。A3 的
+`MetricsTableBuilder` 本来就带这个属性，`tests/test_metrics_table.py` 26 条**未做任何修改**即通过，
+说明协议是向后兼容的扩展而不是替换。
+
+### 数值语义（验证器只能照此重算）
+
+- **标度**：特征整数 ÷ `10**METRIC_SPECS[metric].scale`，所有比较与变换都在该指标的"人类单位"
+  下进行。定点标度**不会**泄漏进阈值。
+- **算术**：`Decimal`，`PRECISION = 60`，`ROUND_HALF_EVEN`——与 A2 同一个上下文（直接复用
+  `agent.metrics.base.PRECISION` 与 `derived.zscore`，不是另写一份）。
+- **采样**：DSL 里的 window/period 以块计，表每 `interval` 块采样一次。窗口必须是 interval 的
+  **正整数倍**，否则样本数只能是"四舍五入的猜测"——直接 `ExecutorError`，不猜。
+- **窗口半开**：`(end − W, end]`，共 `W // interval` 个样本，末样本在 cutoff，与 `metrics/1.0`
+  一致。
+- **总体标准差**（ddof=0）。`zscore` 遇到零方差返回 `None`（A2 的 `DataIncomplete` 在这里被
+  接住）。
+- **`rank`**：窗口内 ≤ 最新值的样本占比，落在 `(0, 1]`。"今天在最近 7 天的第几档"就是它。
+- **变换**：窗口类 `mean | std | zscore | rolling_max | rolling_min | rank`；周期类
+  `pct_change | diff`（lag = `periods // interval`）；`ratio` 逐点相除。任一输入为 `None`、
+  分母为 0、历史不足 → 输出 `None`。
+- **未定义 ≠ 零**：任何一步得到 `None`，`execute` 立即返回 `status="DATA_INCOMPLETE"`、
+  `direction=HOLD`、`confidence=0.0`、`detail` 指出第几个条件与哪个节点没有值。绝不用 0 顶替，
+  也不会"沉默地 HOLD"——HOLD 是显式结果，同时带不可交易的状态标记。
+
+### 两类失败必须分开
+
+| 异常 | 含义 | 调用方应做什么 |
+|---|---|---|
+| `DataIncomplete` → `status="DATA_INCOMPLETE"` | 市场数据支持不了这个数（零方差、历史不足、零分母） | 记录出一条 HOLD 信号；这是合法结果 |
+| `ExecutorError` | **输入是错的**：资产/cutoff 不匹配、表里没有该列、窗口不是采样间隔整数倍、未知指标、`entry_block < cutoff`、跨计划复用 `ExecutionResult` | 管线失败（C5 映射为 `PIPELINE_REPLAY_FAILED`），**不得**转成 HOLD 吞掉 |
+
+### 置信度
+
+`confidence` 是展示量，不是校准概率，**不进任何哈希**。算法是对每个条件取
+`min(1, |lhs − rhs| / max(|rhs|, 1))`，条件触发时取这些 margin 的均值，未触发为 0。选这个式子
+的理由只有两条：值域天然在 `[0,1]`，且对阈值缩放不敏感（`> 0.02` 与 `> 0.0002` 的"刚过线"
+应当同样可疑）。报告里必须写成"heuristic margin"，不得解释为胜率。
+
+### 证据
+
+每个不同的 `lhs` 只保留一条 `Evidence`（顺序按条件出现次序），`value` 为 `float`——同样是
+report-facing、排除在哈希之外（与 `schemas/signal.py` 的选择一致）。`unit` 从 `METRIC_SPECS`
+取；变换节点的单位是 `None`，因为量纲由算子决定，硬编码会撒谎。
+
+### 确定性怎么被证明
+
+1. **静态**：`tests/test_executor_purity.py` 对 `agent/executor/` 做 AST import 扫描，禁止
+   `requests / httpx / urllib / socket / web3 / random / secrets / time / datetime / os /
+   subprocess / multiprocessing / threading / asyncio`。不是靠自觉。
+2. **动态**：同一 `(plan, table, version)` 连跑两次，`to_dict()` 的 JSON 字节相同；
+   `build_signal_record` 产出的 `signal_id` 可从四个入参独立重推导。
+3. **属性**：200 组随机计划/数据，`execute` 不抛异常、`confidence ∈ [0,1]`、无 `NaN`/`Infinity`。
+
+### 测试
+
+`tests/test_executor.py` 31 条 + `tests/test_executor_purity.py` 6 条（新增
+`build_signal_record` 签名冻结）。全量 **275 passed**。
+`ruff check agent/executor tests/test_executor.py tests/test_executor_purity.py` 通过。
+
+### 与计划的偏差
+
+1. **G4 返回类型拆分**（F7）。`execute` 只产出决策，`build_signal_record` 附加身份。
+2. **置信度公式**计划里没有定义，A5 首次给出（上式）。这是实现决策，需在报告的方法节写明是
+   heuristic。
+3. 未做**滑点/手续费/成交假设**——执行器只判断条件是否触发，不模拟成交；这是 L0 的交易模拟层
+   （B 线）的事，执行器越界会破坏纯性。
+
+### 需要转告的其他线
+
+- **C5（验证器）**：输入同一 `plan + table + version` 得到 `ExecutionResult`，逐字段比对
+  (`status, direction, confidence, evidence, cutoff_block, plan_hash`)；`ExecutorError` 是管线
+  失败，不是 HOLD。`signal_id` 不要自己重算，用 `build_signal_record`。
+- **B10（基线）**：拿到的也是 `ExecutionResult`，不是 `SignalRecord`；出记录必须显式给
+  `entry_block` 与时间戳。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -601,8 +730,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | ✅ 已完成（§5.3） |
 | A3 | `MetricsTable` 确定性构建器 | 11-17 | ✅ 已完成（§5.4） |
 | A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；guided 20/20 |
-| A5 | 执行器实现 | 11-20 ~ 11-22 | **下一个**；G4, A3 |
-| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5；**先做 prompt 消融**（§5.5 模板塌缩） |
+| A5 | 执行器实现 | 11-20 ~ 11-22 | ✅ 已完成（§5.6）；G4 返回类型拆分为 `ExecutionResult` + `build_signal_record` |
+| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | **下一个**；A4, A5；**先做 prompt 消融**（§5.5 模板塌缩） |
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。
 首次作业 `765534` 的 0/20 就是这一项的真实失败（F6）；修复后 θ 稳定在 `0.020000000`，规范化后与 unguided 一致。

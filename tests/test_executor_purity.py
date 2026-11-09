@@ -12,6 +12,7 @@ import inspect
 from pathlib import Path
 
 from agent import executor
+from agent.executor import ExecutionResult, ExecutorError  # noqa: F401
 from schemas import SignalRecord
 
 EXECUTOR_DIR = Path(executor.__file__).resolve().parent
@@ -58,8 +59,22 @@ def test_executor_package_has_no_impure_imports() -> None:
 
 
 def test_execute_signature_is_frozen() -> None:
+    """G4 revision (2026-11-09): returns ExecutionResult, arity unchanged."""
     sig = inspect.signature(executor.execute)
     assert list(sig.parameters) == ["plan", "metrics", "version"]
+    assert sig.return_annotation in (ExecutionResult, "ExecutionResult")
+
+
+def test_build_signal_record_signature_is_frozen() -> None:
+    sig = inspect.signature(executor.build_signal_record)
+    assert list(sig.parameters) == [
+        "result",
+        "plan",
+        "dataset_id",
+        "dataset_root",
+        "entry_block",
+        "signal_timestamp",
+    ]
     assert sig.return_annotation in (SignalRecord, "SignalRecord")
 
 
