@@ -878,7 +878,7 @@ DSR = Φ( (SR − SR0) * sqrt(N−1) / sqrt(1 − γ3*SR + (γ4−1)/4*SR^2) )
 |---|---|---|
 | 主模型 | **Qwen2.5-7B-Instruct** | 开放权重、无需授权、单卡 H800 可服务；A0 实测 guided JSON 通过率 20/20；官方 cutoff 口径「2024 年」 |
 | ~~主模型（原定）~~ | ~~Llama 3.1-8B-Instruct~~ | 模型卡 cutoff = 2023-12 论证最硬，但权重为 HF gated repo，授权无法获得（HTTP 401），**已排除** |
-| 稳健性检查（可选） | 同族 Qwen2.5-3B-Instruct，或闭源 API（30–50 次调用） | 检验结论不依赖单一模型；受 GPU 分钟预算约束，仅在预算允许时做 |
+| 跨模型校验 | **不做**（已定） | 3B 抽查要额外作业与 50–100 GPU·min，而本方案本来就不做显著性主张；报告在 limitation 明写"单模型，未做跨模型复现" |
 
 **关键：不要微调。** 微调会（a）改变训练截止时间，污染 IS/OOS 论证；（b）让复现依赖训练脚本与数据；（c）引入新的泄漏面。用 off-the-shelf instruct 模型 + **guided JSON decoding**（vLLM 的 `guided_json` / xgrammar）即可把 schema 通过率推到接近 100%。
 

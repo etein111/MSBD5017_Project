@@ -336,7 +336,7 @@ PITViolation: eth_getBlockByNumber requested 'latest' beyond cutoff 21000000 (ta
 | IS/OOS 窗口 | **不变**。2023 Q4 仍在训练期内，2025 Q4 仍在其后。计划表本来就为 Qwen 写好了这一行（cutoff「2024 年」→ IS 保持 2023 Q4） |
 | cutoff 的精度 | **变弱**。Llama 给到月（2023-12），Qwen 官方只给到年（「2024」）。报告只能声明"2023 Q4 在训练期内、2025 Q4 在其后"，不能给出更细边界；因此 IS/OOS 差不能被解读为"精确的泄漏边界" |
 | A0 实测 | **更强**。Qwen 在 guided JSON 下 20/20，unguided 0/20——主模型本来就是唯一跑通过 schema 的模型 |
-| 跨模型稳健性检查 | **失去**。原计划用 Qwen 交叉验证 Llama；现在只剩单模型。可选补一个同族小模型（Qwen2.5-3B）或闭源 API 抽查，受 19,194 GPU·min 预算约束，只在有余量时做 |
+| 跨模型稳健性检查 | **已定不做**（2026-11-09）。3B 抽查要额外作业与 50–100 GPU·min，而方案本来就不做显著性主张；报告 limitation 明写"单模型，未做跨模型复现" |
 | 报告写法 | 必须在 limitation 里写明：模型权重不在审计面内，且主模型 cutoff 只有年粒度。这本来就是 §"What this will and will not show" 的内容 |
 
 一句话：**没有阻塞，损失的是 cutoff 的精度和一次跨模型对照，不是实验本身。**
