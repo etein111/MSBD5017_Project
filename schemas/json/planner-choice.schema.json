@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "direction": {
+      "enum": [
+        "BUY",
+        "SELL"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "reasoning_text": {
+      "default": "",
+      "maxLength": 800,
+      "title": "Reasoning Text",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "planner-choice/1.0",
+      "default": "planner-choice/1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "template_id": {
+      "enum": [
+        "flow_pressure",
+        "volume_spike",
+        "trend_follow",
+        "mean_reversion",
+        "liquidity_shock",
+        "carry_regime",
+        "confirmed_breakout"
+      ],
+      "title": "Template Id",
+      "type": "string"
+    },
+    "theta": {
+      "description": "threshold in the template's unit; checked against its range after generation",
+      "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+      "title": "Theta",
+      "type": "string"
+    }
+  },
+  "required": [
+    "template_id",
+    "direction",
+    "theta"
+  ],
+  "title": "PlanChoice",
+  "type": "object"
+}

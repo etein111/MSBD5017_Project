@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 SCHEMA_DIR = REPO / "schemas" / "json"
-EXPECTED_SCHEMAS = {"data-envelope", "dataset-manifest", "signal-plan", "signal"}
+EXPECTED_SCHEMAS = {"data-envelope", "dataset-manifest", "planner-choice", "signal-plan", "signal"}
 
 ACCOUNT = "mscbdtspod2026"
 
@@ -67,6 +67,7 @@ class SkipCheck(Exception):
 def _schemas_fresh() -> str:
     import tempfile
 
+    from agent.planner import export as export_choice
     from schemas.export import export
 
     missing = EXPECTED_SCHEMAS - {p.stem.replace(".schema", "") for p in SCHEMA_DIR.glob("*.json")}
@@ -78,6 +79,12 @@ def _schemas_fresh() -> str:
             assert path.read_bytes() == live.read_bytes(), (
                 f"{path.name} is stale — run `make schemas`"
             )
+        choice = export_choice(Path(tmp))
+        live = SCHEMA_DIR / choice.name
+        assert live.exists(), f"{choice.name} not exported"
+        assert choice.read_bytes() == live.read_bytes(), (
+            f"{choice.name} is stale — run `make schemas`"
+        )
     return f"{len(list(SCHEMA_DIR.glob('*.json')))} schemas"
 
 
@@ -99,10 +106,10 @@ def _xgrammar_compiles() -> str:
         import xgrammar as xgr
     except ImportError:
         raise SkipCheck("xgrammar not installed (expected off-cluster)") from None
-    for name in ("signal-plan", "data-envelope", "dataset-manifest", "signal"):
+    for name in ("signal-plan", "planner-choice", "data-envelope", "dataset-manifest", "signal"):
         schema = json.loads((SCHEMA_DIR / f"{name}.schema.json").read_text("utf-8"))
         xgr.Grammar.from_json_schema(schema)
-    return "4/4"
+    return "5/5"
 
 
 @check("grammar compiles with the model tokenizer")
@@ -120,6 +127,8 @@ def _xgrammar_tokenizer() -> str:
     compiler = xgr.GrammarCompiler(info)
     schema = json.loads((SCHEMA_DIR / "signal-plan.schema.json").read_text("utf-8"))
     compiler.compile_json_schema(json.dumps(schema))
+    planner = json.loads((SCHEMA_DIR / "planner-choice.schema.json").read_text("utf-8"))
+    compiler.compile_json_schema(json.dumps(planner))
     return f"vocab={tokenizer.vocab_size}"
 
 
@@ -168,7 +177,9 @@ def _slurm_headers(slurm_path: Path | None = None) -> str:
         assert key in text, f"missing {key}"
     assert "--output=/scratch/" in text, "--output must land on /scratch, not home"
     assert "PYTHONNOUSERSITE=1" in text, "missing PYTHONNOUSERSITE=1 (skill §2 rule 4)"
-    assert "conda.sh" in text, "must `source .../conda.sh` rather than call `conda activate` directly"
+    assert "conda.sh" in text, (
+        "must `source .../conda.sh` rather than call `conda activate` directly"
+    )
     return slurm_path.name
 
 
@@ -188,7 +199,9 @@ def _gpu_budget(slurm_path: Path | None = None) -> str:
 
     limit_out = subprocess.run(
         ["sacctmgr", "show", "assoc", f"account={ACCOUNT}", "format=GrpTRESMins", "-n", "-P"],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True,
+        text=True,
+        timeout=30,
     ).stdout
     limit_match = re.search(r"gres/gpu=(\d+)", limit_out)
     assert limit_match, "cannot read GrpTRESMins for the account"
@@ -196,7 +209,9 @@ def _gpu_budget(slurm_path: Path | None = None) -> str:
 
     used_out = subprocess.run(
         ["sacct", "-A", ACCOUNT, "-X", "--format=Elapsed,AllocTRES", "-n", "-P"],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True,
+        text=True,
+        timeout=60,
     ).stdout
     used = 0.0
     for line in used_out.splitlines():

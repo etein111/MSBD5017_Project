@@ -1,6 +1,6 @@
 # 实现日志 · Track A（Agent 与确定性管线）
 
-> 维护人：叶川（Member 1）。最后更新：2026-11-08。
+> 维护人：叶川（Member 1）。最后更新：2026-11-09。
 > 本文档记录**已实现什么、接口长什么样、怎么测、什么失败了**。计划本身在 `plan.md`，
 > 这里只记录"实际做出来的东西"和"与计划的偏差"。
 
@@ -17,10 +17,11 @@
 | **A1** | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | ✅ 已完成 | 越界 100% 拒绝，见 §5.2 |
 | **A2** | 6 个基础指标 + 3 个派生量 + 定点标度 | ✅ 已完成 | 手算对照，见 §5.3 |
 | **A3** | `MetricsTable` 确定性构建器 | ✅ 已完成 | 见 §5.4 |
-| A4–A6 | Planner / 执行器 / 配置矩阵 | ⬜ 未开始 | — |
+| **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成 | 见 §5.5；GPU 通过率探针待跑 |
+| A5–A6 | 执行器 / 配置矩阵 | ⬜ 未开始 | — |
 
-**测试：193 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
-`ruff check` 全通过。
+**测试：234 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 41 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+A4 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A4 无关，留作单独的清理提交。
 
 ---
 
@@ -171,7 +172,7 @@ RatioTransform   # op = ratio + numerator + denominator
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **193 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **234 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -185,6 +186,7 @@ RatioTransform   # op = ratio + numerator + denominator
 | `tests/test_metrics_table.py` | 26 | 15 列顺序固定；表必须止于 cutoff；网格缺块/重复/跨 cutoff 的 swap/缺 borrow rate 全部拒绝；历史不足报 `DataIncomplete`；成交量与手算一致；swap 输入乱序后 hash 不变；payload 无 float；系列全为 int |
 | `tests/test_metrics.py` | 33 | 9 个指标的定义与手算对照（ETH/USDC $400、WBTC/USDC $62,500）；窗口左开；swap 按自身块定价；缺样本 `DataIncomplete`；z-score 的 ddof=0 与零方差；定点半偶舍入与按标度往返 |
 | `tests/test_tools_pit.py` | 31 | **A1 拒绝矩阵**：5 个保留标签、越界三种写法、非法类型、缺 tag、`eth_getLogs` 无界/倒置/越界；被拒绝时 provider 零调用；journal 字段集冻结、`seq` 单调、拒绝可行哈希；正常查询的 envelope 锚定与哈希；配置 L 的 `leaky` 标记 |
+| `tests/test_planner.py` | 41 | 7 个模板的 θ 范围与指标引用合法；目录 hash 稳定；模板 × 方向 14 种组合都能生成 `SignalPlan`；未知模板/多余字段/float 阈值/非十进制串全部拒绝；θ 规范化后 `plan_hash` 不变；`reasoning_text` 不进 hash；SELL 翻转比较符并右端取负（常数也镜像）；prompt 含 cutoff 与全模板、无 float/无 live tag；导出 schema 的 enum 与代码一致并在 xgrammar 下可编译 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -454,6 +456,75 @@ z 分数要拿 `z_count` 个互不重叠窗口做基准，所以表在首个可�
 
 ---
 
+## 5.5 A4 验收：Planner（已完成）
+
+**代码：** `agent/planner/{templates,choice,build,prompt}.py`。
+**测试：** `tests/test_planner.py`，41 条，全部通过。
+
+### 一处结构性改动：模型输出从 `SignalPlan` 收窄为 `PlanChoice`
+
+计划里 A4 写的是"guided JSON 直接生成 `SignalPlan`"。A0 证明 7B 在 `signal-plan/1.1` 文法下
+20/20 合法，但那张 schema 的搜索空间很大（任意指标×窗口×算子），而且模型一旦选了一个表中
+不存在的组合，语义校验只能做事后拒绝。A4 把它改成两段式：
+
+```json
+// 模型只输出这个（planner-choice/1.0）
+{"template_id": "flow_pressure", "direction": "BUY", "theta": "1.5", "reasoning_text": "..."}
+```
+
+`SignalPlan` 仍是唯一冻结产物，由 `build_plan(choice, asset, created_at_block, horizon_blocks)`
+**确定性构造**。好处有三个：文法小到结构错误几乎不可能；同一选择 → 同一 `plan_hash`；
+模型无法发明表里没有的指标、窗口或算子。
+
+**代价，必须知道：** A0 的 20/20 是在 `signal-plan` 文法上测的，**不能当作 A4 的通过率**。
+A4 需要一次小的 guided probe（约 5–10 GPU·min）统计 `planner-choice` 的实际通过率和 θ 字符串
+合法性。preflight 已在 CPU 侧新增校验（schema 可导出、可在 xgrammar 下编译，5/5 通过），但
+"模型能不能填对"只有 GPU 能回答——跑之前仍要先过 `scripts/preflight.py`。
+
+### 7 个模板
+
+| id | BUY 条件 | θ 范围 | 默认 |
+|---|---|---|---|
+| `flow_pressure` | `zscore(net_flow_usd@3600, window=7200) > θ` | 0.5–3.0 (z) | 1.5 |
+| `volume_spike` | `zscore(dex_volume_usd@3600, window=7200) > θ` | 0.5–3.0 (z) | 1.5 |
+| `trend_follow` | `price_momentum@3600 > θ` | 0.002–0.05 | 0.01 |
+| `mean_reversion` | `price_momentum@7200 < -θ` | 0.002–0.05 | 0.01 |
+| `liquidity_shock` | `liquidity_change@3600 < -θ AND zscore(dex_volume_usd@3600,7200) > 1` | 0.05–0.5 | 0.1 |
+| `carry_regime` | `borrow_rate < θ AND price_momentum@3600 > 0` | 0.01–0.15 (APR) | 0.05 |
+| `confirmed_breakout` | `price_momentum@7200 > θ AND zscore(dex_volume_usd@7200,7200) > 1` | 0.005–0.10 | 0.02 |
+
+模板只引用 `METRIC_SPECS` 里存在的指标与 `WINDOWS` 里存在的窗口，有测试逐条校验；参数越界在
+`build_plan` 阶段直接拒绝，不会生成一个"看起来合法"的计划。
+
+### 镜像语义（SELL）
+
+SELL 不是把方向字段改成 `SELL` 就完了：比较符翻转（`>`↔`<`、`>=`↔`<=`），右端同时取负。
+所以 `momentum > 0.01` 的镜像不是 `momentum <= 0.01`（那包含"几乎没动"），而是
+`momentum < -0.01`。常数也一起镜像：`liquidity_shock` 的 `t1 > 1` → `t1 < -1`。
+测试逐条比对比较符与右端值（含 `$neg_theta` 占位符的两次取负）。
+
+### 确定性
+
+- `theta` 必须是十进制字符串（F2）：JSON float 进哈希会被拒；Decimal 字面量会让文法写出
+  `1.5000000000000001` 这类噪声。
+- 阈值先规范化再构造（`1.50` ≡ `1.5`），所以 `plan_hash` 与拼写无关。
+- `reasoning_text` 进入计划，但**不进 `plan_hash`**。
+- 除随机 `plan_id` 外，同一 choice + cutoff + horizon 构造出的计划字节完全一致。
+
+### preflight / schema 导出
+
+`planner-choice` 已并入 `make schemas` 与 `scripts/preflight.py`：schema 新鲜度检查、xgrammar
+编译（5/5）、以及加载模型 tokenizer 后的编译检查都会覆盖它。本地 preflight 结果：
+schemas 5 个、xgrammar 5/5、vLLM 请求体仍只带 `guided_json`。
+
+### 与计划的偏差
+
+1. 模型输出改为 `PlanChoice`（见上）。计划的 A4 判据"6–8 个模板 + guided JSON"仍满足；
+   `signal-plan/1.1` 未变，Track C 的 ABI 不受影响。
+2. 模板数取 7（计划 6–8 的中段）。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -489,8 +560,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A1 | PIT 工具层（唯一 RPC 入口 + cutoff guard + `tool_calls.jsonl`） | 11-13 ~ 11-15 | ✅ 已完成（§5.2） |
 | A2 | 6 个基础指标 + 派生量 | 11-14 ~ 11-16 | ✅ 已完成（§5.3） |
 | A3 | `MetricsTable` 确定性构建器 | 11-17 | ✅ 已完成（§5.4） |
-| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | **下一个**；已具备 A0 + G2 |
-| A5 | 执行器实现 | 11-20 ~ 11-22 | G4, A3 |
+| A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；待 GPU 探针 |
+| A5 | 执行器实现 | 11-20 ~ 11-22 | **下一个**；G4, A3 |
 | A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | A4, A5 |
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。

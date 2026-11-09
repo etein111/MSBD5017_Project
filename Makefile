@@ -18,6 +18,7 @@ test:
 
 schemas:
 	$(PY) -m schemas.export
+	$(PY) -c "from pathlib import Path; from agent.planner import export; export(Path('schemas/json'))"
 
 lint:
 	.venv/bin/ruff check .
