@@ -58,7 +58,7 @@ class RPCProvider:
                 status = exc.code
                 retry_after = exc.headers.get("Retry-After", "")
                 exc.close()
-                if status != 429 and not 500 <= status < 600:
+                if status not in (408, 429) and not 500 <= status < 600:
                     raise RPCError(f"{method}: HTTP {status}") from None
                 failure = f"HTTP {status}"
             except (URLError, TimeoutError, ConnectionError) as exc:

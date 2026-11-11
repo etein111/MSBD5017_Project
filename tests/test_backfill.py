@@ -13,14 +13,15 @@ from data import fetcher
 from scripts import backfill
 
 
-def test_pinned_retry_keeps_wire_params_and_response(monkeypatch):
+@pytest.mark.parametrize("status", [408, 429])
+def test_pinned_retry_keeps_wire_params_and_response(monkeypatch, status):
     requests = []
     raw = b'{"jsonrpc":"2.0","id":1,"result":[]}\n'
 
     def send(request, *, timeout):
         requests.append(json.loads(request.data))
         if len(requests) == 1:
-            raise HTTPError(request.full_url, 429, "limited", {}, None)
+            raise HTTPError(request.full_url, status, "transient error", {}, None)
         return io.BytesIO(raw)
 
     monkeypatch.setattr(fetcher, "urlopen", send)
