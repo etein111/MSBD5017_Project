@@ -165,6 +165,23 @@ def _a6_ablation_dry_run() -> str:
     return f"{len(a6_ablation.VARIANTS)} variants x N={a6_ablation.N}"
 
 
+@check("A6 profiles registered")
+def _a6_profiles() -> str:
+    from agent.profiles import PROFILES  # noqa: PLC0415
+
+    assert set(PROFILES) == {"A", "B", "C", "L"}, (
+        f"unexpected profiles: {sorted(PROFILES)}"
+    )
+    assert PROFILES["C"].reuses == "B"
+    assert PROFILES["C"].production_knobs == PROFILES["B"].production_knobs, (
+        "C must run B's (pit, output) to reuse its artifacts"
+    )
+    return ", ".join(
+        f"{pid}:{p.pit.value}/{p.output.value}/{p.anchor.value}"
+        for pid, p in sorted(PROFILES.items())
+    )
+
+
 @check("model weights present and complete")
 def _model_present() -> str:
     model_dir = Path("/scratch/mscbdtspod2026/cyeah/m5017/models/Qwen2.5-7B-Instruct")
@@ -269,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     _request_shape()
     _a4_probe_dry_run()
     _a6_ablation_dry_run()
+    _a6_profiles()
     _model_present()
     _slurm_headers(args.slurm)
     _gpu_budget(args.slurm)

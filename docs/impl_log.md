@@ -1,6 +1,6 @@
 # 实现日志 · Track A（Agent 与确定性管线）
 
-> 维护人：叶川（Member 1）。最后更新：2026-11-09。
+> 维护人：叶川（Member 1）。最后更新：2026-11-12。
 > 本文档记录**已实现什么、接口长什么样、怎么测、什么失败了**。计划本身在 `plan.md`，
 > 这里只记录"实际做出来的东西"和"与计划的偏差"。
 
@@ -20,10 +20,10 @@
 | **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成（guided 20/20） | 见 §5.5 |
 | **A5** | 确定性执行器 `execute()` + 记录组装 | ✅ 已完成 | 见 §5.6 |
 | **A6-pre** | 配置矩阵的 prompt 消融（4 变体） | ✅ 已完成，`regime-v2` 胜出（20/20 accepted + regime 分离） | 见 §5.7 |
-| A6 | 配置矩阵 A/B/C/L | ⬜ 未开始 | 生产 prompt 采用 `regime-v2`（§5.7） |
+| **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
 
-**测试：284 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个，A5 新增 32 个，A6-pre 新增 9 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
-A4 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A4 无关，留作单独的清理提交。
+**测试：307 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+A6 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A6 无关，留作单独的清理提交。
 
 ---
 
@@ -224,7 +224,7 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **275 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **307 passed**。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -241,6 +241,8 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 | `tests/test_a4_probe.py` | 8 | 探针请求体无请求级 backend（F4 回归）；3 张合成表各 15 列且全为 int；每张表的 prompt 含 cutoff/全模板/无 live tag；评分阶梯 json→schema→range→accepted 各自可触发；`--dry-run` 通过 |
 | `tests/test_executor.py` | 31 | 条件真/假与方向；all/any；6 个比较符；rhs 为节点/整数/小数；定点标度（spot_price $2000）；窗口 mean/zscore 与手算一致；零方差→`DATA_INCOMPLETE`；rolling max/min/rank；pct_change/diff、零分母、历史不足；ratio；transform 链；窗口必须是采样间隔整数倍；资产/cutoff/未知指标/缺列的配置错误；200 组随机输入的属性测试（不抛异常、无 NaN、可重复）；`build_signal_record` 的 id 可重推导、entry<cutoff 与跨计划复用被拒 |
 | `tests/test_executor_purity.py` | 6 | 执行器目录无网络/时钟/随机导入；`execute` 签名与返回类型（G4 修订后为 `ExecutionResult`）；`build_signal_record` 签名；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
+| `tests/test_a6_ablation.py` | 9 | 四个 prompt 变体注册；baseline 冻结为 1.0、生产 prompt == regime-v2；no-default 只删默认值子句；各变体含 cutoff 与全模板；request 仅 `guided_json`；dry-run |
+| `tests/test_profiles.py` | 22 | 四个 profile 的旋钮与 `reuse` 不变量；B/C `artifact_hashes` 相等（复用）；C 锚定 B 的产物；A 无 plan/record；L 越界被记录、strict 层拒绝同查询；四条线同表；guided schema 与导出文件一致 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -760,6 +762,92 @@ quiet 的 θ，没有引入新的选择偏差。
 
 ---
 
+## 5.8 A6 · 配置矩阵 A/B/C/L
+
+### 交付物
+
+`agent/profiles/`：
+
+| 文件 | 内容 |
+|---|---|
+| `spec.py` | 三个旋钮（`PitMode` / `OutputContract` / `AnchorMode`）+ 四个冻结 profile + import 时检查 `reuse` 不变量 |
+| `runner.py` | `produce()`（只读 pit/output）→ `Production`；`anchor()`（不调模型）→ `AnchorReceipt`；`run()` = produce + 可选 anchor |
+| `anchoring.py` | `AnchorReceipt`、`Anchor` Protocol、`RecordingAnchor`（JSONL 回执，不碰网络）；名字用 `anchoring` 以免与导出的 `anchor()` 函数/子模块同名冲突 |
+| `__init__.py` | 统一导出 |
+
+### 四个配置（plan.md §B.3）
+
+| 配置 | PIT | 输出契约 | 锚定 | `reuses` | 用途 |
+|---|---|---|---|---|---|
+| **A** | off | free text | none | — | 现状基线 |
+| **B** | strict | typed `SignalPlan` | none | — | 隔离 PIT |
+| **C** | strict | typed `SignalPlan` | commit | **B** | 完整系统 |
+| **L** | **leaky** | typed `SignalPlan` | commit | — | 泄漏正对照 |
+
+### 「C 复用 B」是结构性事实，不是注释
+
+`produce()` 只读 `profile.pit` 与 `profile.output`，**绝不读 `profile.anchor`**；`Profile.production_knobs`
+把这个约束写成类型层面的属性。B 和 C 的 `(pit, output)` 相同（import 时 `_check_reuse` 强制），
+所以 `produce(B)` 与 `produce(C)` 是同一段计算、同一份字节；`test_b_and_c_produce_identical_artifacts`
+用 `artifact_hashes()` 相等把它钉死。
+
+C 的锚定是字面意义上的 `anchor(produce(B, ...), profile_id="C", ...)`：
+`anchor()` 只吃已完成的 `Production`，不调用模型，所以锚定不可能扰动信号。
+
+### 接口
+
+```python
+from agent.profiles import PROFILES, RunnerDeps, produce, anchor, run, RecordingAnchor
+
+deps = RunnerDeps(
+    model=...,               # ModelCaller.complete(messages, guided) -> str
+    dataset_id=..., dataset_root=..., chain_id=1,
+    cutoff_block_hash=..., entry_block=..., signal_timestamp=...,
+    tool_layer=...,          # 仅 L 需要（strict=False）
+    anchor=...,              # 仅 C/L 需要
+)
+prod = produce(PROFILES["B"], table, deps)        # Production(plan, result, record, ...)
+resc = run(PROFILES["C"], table, deps)            # ProfileResult(production, receipt)
+```
+
+`Production.artifact_hashes()` = `{table_hash, plan_hash, signal_id}`，实验侧（E1/E2）直接用它做对照键。
+`Production.leaks` 是 L 的越界记录（`method, params, block_number, cutoff, envelope_hash`）。
+
+### L 的泄漏探针
+
+L 的 `produce` 在产出计划后，经 `strict=False` 的 `ToolLayer` 发一条
+`eth_getBlockByNumber(tag=cutoff+interval)`：越界照常放行、envelope 的 `block_number > cutoff`、
+journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `strict=True` 时该探针会被
+`PITViolation` 拒绝——`test_a_strict_layer_rejects_the_leak_probe` 证明 A6 的「PIT 开/关」旋钮确实可观测。
+
+**诚实的边界**：A6 注入的是已构建好的 `MetricsTable`，所以 L 证明的是**机制**（越界查询能过闸并被记录），
+不是「泄漏数据进入指标后抬高 IS 表现」的**因果效应**。后者需要真实抓取路径把泄漏 envelope 灌进表，
+属 E2/H4，由 I1 接入。`Production.leaks` 就是验证器日后与 `tool_calls.jsonl` 对账的机器可读证据。
+
+### 测试（22 个，全 CPU）
+
+| 测试 | 证明 |
+|---|---|
+| `test_b_and_c_produce_identical_artifacts` | C 复用 B（同表同模型，`artifact_hashes` 相等） |
+| `test_c_anchors_b_artifacts` / `test_run_c_writes_a_receipt` | C 的回执引用 B 的 `(dataset_root, plan_hash, signal_id)` |
+| `test_run_b_does_not_anchor` / `test_run_a_never_anchors` | 非 COMMIT 配置不产回执 |
+| `test_a_produces_free_text_and_no_plan` | A 无 plan/record；`DIRECTION/CONFIDENCE` 解析出可比方向与置信度 |
+| `test_l_records_the_leak` / `test_a_strict_layer_rejects_the_leak_probe` | L 放行并记录；strict 层拒绝同一条查询 |
+| `test_the_leak_does_not_perturb_the_decision` | 泄漏探针不改变 B/L 的 plan/record |
+| `test_every_profile_reports_the_same_table` | 四条线同表，「同数据」受控 |
+| `test_planner_schema_matches_the_exported_file` | 运行时的 guided schema 与 `schemas/json/planner-choice.schema.json` 一致 |
+
+### 已定决策与限制
+
+| 事项 | 决定 | 理由 |
+|---|---|---|
+| 锚定实现 | A6 用 `RecordingAnchor`（JSONL 回执）；真链上 `commitSignal` 留给 I1/C | 上链需要合约部署 + Sepolia 钱包；回执结构一致，`V_commit` 现在就能结构化测量 |
+| A 的可比性 | 自由文本必须以 `DIRECTION=<...> CONFIDENCE=<...>` 收尾 | 否则 A 的方向命中率无法与 B/C 对比，E2 无法算 |
+| L 的锚定 | COMMIT | 泄漏信号也要能被验证器检出（H4） |
+| A' | 不做 | 3 周周期；A-vs-B 的输出契约与 PIT 混淆在报告中承认（plan.md §B.3） |
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -797,7 +885,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A3 | `MetricsTable` 确定性构建器 | 11-17 | ✅ 已完成（§5.4） |
 | A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；guided 20/20 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | ✅ 已完成（§5.6）；G4 返回类型拆分为 `ExecutionResult` + `build_signal_record` |
-| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | **下一个**；A4, A5；**先做 prompt 消融**（§5.5 模板塌缩） |
+| A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | ✅ 已完成（§5.8）；先做 prompt 消融（§5.7） |
+| I1 | 端到端编排：rule-plan → LLM-plan 切流，把 A6 profile 接到真实抓取/验证 | 11-24 ~ 11-25 | **下一个**；A6, B 线数据 |
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。
 首次作业 `765534` 的 0/20 就是这一项的真实失败（F6）；修复后 θ 稳定在 `0.020000000`，规范化后与 unguided 一致。
@@ -832,7 +921,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 |---|---|---|
 | A6 prompt 消融 | ✅ 已完成 | §5.7：`regime-v2` 胜出（20/20 accepted + regime 分离）。`no-default` 证伪、`baseline` 塌缩复现 |
 | 生产 prompt 迁移 | ✅ 已完成 | §5.7：`regime-v2` 写进生产 `prompt.py` + `PROMPT_VERSION="planner-prompt/1.1"`；消融脚本冻结 1.0 快照保持对照稳定 |
-| A6 配置矩阵 A/B/C/L | **下一个** | 生产 prompt 采用 `regime-v2`；11-23 ~ 11-24 |
+| A6 配置矩阵 A/B/C/L | ✅ 已完成 | §5.8：`agent/profiles/`（spec/runner/anchor）+ 22 个 CPU 测试。C 复用 B 为结构性事实；L 越界被记录 |
+| I1 端到端编排 | **下一个** | 把 profile 接到真实抓取/验证；rule-plan → LLM-plan 切流（11-24 起） |
 
 ### 8.3 跨线联动待办
 
