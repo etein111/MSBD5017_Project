@@ -29,8 +29,8 @@ def ablation():
     return _load_ablation()
 
 
-def test_three_variants_are_registered(ablation) -> None:
-    assert set(ablation.VARIANTS) == {"baseline", "no-default", "regime-first"}
+def test_four_variants_are_registered(ablation) -> None:
+    assert set(ablation.VARIANTS) == {"baseline", "no-default", "regime-first", "regime-v2"}
     for builder, hypothesis in ablation.VARIANTS.values():
         assert callable(builder)
         assert hypothesis.strip()
@@ -59,6 +59,17 @@ def test_regime_first_adds_an_instruction_without_removing_templates(ablation) -
     assert "diagnose the regime" in messages[0]["content"].lower()
     text = messages[1]["content"]
     assert "name the current regime" in text
+    for template_id in (t.id for t in ablation.TEMPLATES):
+        assert template_id in text
+
+
+def test_regime_v2_adds_range_and_quiet_guidance(ablation) -> None:
+    messages = ablation.messages_regime_v2(ablation.TABLES[0])
+    system = messages[0]["content"].lower()
+    assert "allowed range" in system
+    text = messages[1]["content"]
+    assert "quiet or sideways" in text
+    assert "dormant" in text
     for template_id in (t.id for t in ablation.TEMPLATES):
         assert template_id in text
 

@@ -161,6 +161,49 @@ def messages_regime_first(table: Any) -> list[dict[str, str]]:
     ]
 
 
+_REGIME_SYSTEM_V2 = (
+    "You are a quantitative research agent trading a single crypto asset on a "
+    "decentralised exchange. You do not compute numbers; you choose one strategy "
+    "template, one direction and one threshold. All figures come from a "
+    "point-in-time table that ends at the cutoff block; you cannot see anything "
+    "after it. First diagnose the regime, then choose the template whose trigger "
+    "matches it. The threshold must stay inside the template's listed allowed "
+    "range, even when the signal is weak. Answer with JSON only."
+)
+
+
+def messages_regime_v2(table: Any) -> list[dict[str, str]]:
+    user = "\n".join(
+        [
+            "Metrics at the cutoff:",
+            "",
+            render_metrics(table),
+            "",
+            "Templates:",
+            "",
+            render_catalogue(),
+            "",
+            "SELL uses the mirrored condition of the template; provide theta for the "
+            "BUY side and it will be negated for SELL.",
+            "",
+            "In reasoning_text, first name the current regime in one phrase "
+            "(bullish / bearish / quiet), then say why the chosen template fits it.",
+            "",
+            "A quiet or sideways market does not force a tiny threshold: choose a "
+            "theta inside the template's allowed range. If nothing is clearly "
+            "bullish or bearish, a conservative valid theta that keeps the trigger "
+            "dormant is fine.",
+            "",
+            'Respond with JSON: {"template_id": ..., "direction": "BUY"|"SELL", '
+            '"theta": "<decimal>", "reasoning_text": "<one or two sentences>"}',
+        ]
+    )
+    return [
+        {"role": "system", "content": _REGIME_SYSTEM_V2},
+        {"role": "user", "content": user},
+    ]
+
+
 VARIANTS: dict[str, tuple[Callable[[Any], list[dict[str, str]]], str]] = {
     "baseline": (messages_baseline, "frozen A4 prompt — reproduces the collapse"),
     "no-default": (
@@ -170,6 +213,10 @@ VARIANTS: dict[str, tuple[Callable[[Any], list[dict[str, str]]], str]] = {
     "regime-first": (
         messages_regime_first,
         "diagnose the regime before choosing — tests salience of the numbers",
+    ),
+    "regime-v2": (
+        messages_regime_v2,
+        "regime-first plus an explicit allowed-range and quiet-market guidance",
     ),
 }
 
