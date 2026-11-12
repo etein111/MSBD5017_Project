@@ -156,6 +156,15 @@ def _a4_probe_dry_run() -> str:
     return f"{len(a4_probe.TABLES)} tables, N={a4_probe.N}"
 
 
+@check("A6 ablation dry-run")
+def _a6_ablation_dry_run() -> str:
+    sys.path.insert(0, str(REPO / "scripts"))
+    import a6_ablation  # noqa: PLC0415
+
+    assert a6_ablation.dry_run() == 0
+    return f"{len(a6_ablation.VARIANTS)} variants x N={a6_ablation.N}"
+
+
 @check("model weights present and complete")
 def _model_present() -> str:
     model_dir = Path("/scratch/mscbdtspod2026/cyeah/m5017/models/Qwen2.5-7B-Instruct")
@@ -259,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     _xgrammar_tokenizer()
     _request_shape()
     _a4_probe_dry_run()
+    _a6_ablation_dry_run()
     _model_present()
     _slurm_headers(args.slurm)
     _gpu_budget(args.slurm)
