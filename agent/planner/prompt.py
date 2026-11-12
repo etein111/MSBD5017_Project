@@ -24,12 +24,19 @@ from agent.metrics.table import MetricsTable
 
 from .templates import TEMPLATES
 
+#: Bumped 1.0 -> 1.1 for the regime-v2 prompt (A6 ablation, impl_log §5.7):
+#: the model first names the regime, then picks the matching template, and theta
+#: is pinned inside each template's allowed range even in a quiet market.
+PROMPT_VERSION = "planner-prompt/1.1"
+
 SYSTEM = (
     "You are a quantitative research agent trading a single crypto asset on a "
     "decentralised exchange. You do not compute numbers; you choose one strategy "
     "template, one direction and one threshold. All figures come from a "
     "point-in-time table that ends at the cutoff block; you cannot see anything "
-    "after it. Answer with JSON only."
+    "after it. First diagnose the regime, then choose the template whose trigger "
+    "matches it. The threshold must stay inside the template's listed allowed "
+    "range, even when the signal is weak. Answer with JSON only."
 )
 
 
@@ -83,6 +90,14 @@ def build_messages(table: MetricsTable) -> list[dict[str, str]]:
             "SELL uses the mirrored condition of the template; provide theta for the "
             "BUY side and it will be negated for SELL.",
             "",
+            "In reasoning_text, first name the current regime in one phrase "
+            "(bullish / bearish / quiet), then say why the chosen template fits it.",
+            "",
+            "A quiet or sideways market does not force a tiny threshold: choose a "
+            "theta inside the template's allowed range. If nothing is clearly "
+            "bullish or bearish, a conservative valid theta that keeps the trigger "
+            "dormant is fine.",
+            "",
             'Respond with JSON: {"template_id": ..., "direction": "BUY"|"SELL", '
             '"theta": "<decimal>", "reasoning_text": "<one or two sentences>"}',
         ]
@@ -99,4 +114,4 @@ def _fmt(value: int, scale: int) -> str:
     return f"{human:.{decimals}f}"
 
 
-__all__ = ["SYSTEM", "build_messages", "render_catalogue", "render_metrics"]
+__all__ = ["PROMPT_VERSION", "SYSTEM", "build_messages", "render_catalogue", "render_metrics"]

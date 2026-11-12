@@ -748,11 +748,15 @@ quiet 的 θ，没有引入新的选择偏差。
 
 合计约 6 GPU·min。预算 19200 未动。
 
-### 下一步（A6）
+### 生产 prompt 迁移（A6 配置矩阵的前置）
 
-`regime-v2` 的两句话要写进生产 `agent/planner/prompt.py`（system 文案 + user 里的 quiet 指引），
-A6 配置矩阵就用它。生产 prompt 目前**没有** hash/版本（`catalogue_hash` 只管模板），改动生产
-prompt 前需决定要不要顺手加一个 prompt 版本字符串——见 §8.2 的 A6 任务。
+`regime-v2` 的两句话已写进生产 `agent/planner/prompt.py`，并顺手加了版本常量
+`PROMPT_VERSION = "planner-prompt/1.1"`（`catalogue_hash` 只管模板，之前 prompt 无版本，
+见 §1.3 的版本契约原则）。**消融脚本冻结了 1.0**：`scripts/a6_ablation.py` 里 `baseline`/
+`no-default` 两个对照改用本地 `_LEGACY_SYSTEM` + `_legacy_messages()` 快照，不再 import 生产
+`build_messages`——生产从 1.0 → 1.1 后，消融的历史对照仍保持 1.0 不变。测试
+`test_production_prompt_matches_regime_v2` 锁死「生产 == regime-v2」，`test_baseline_is_frozen_legacy_prompt`
+锁死「baseline 仍是 1.0」。285 测试通过、preflight clean。
 
 ---
 
@@ -827,6 +831,7 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | 事项 | 状态 | 说明 |
 |---|---|---|
 | A6 prompt 消融 | ✅ 已完成 | §5.7：`regime-v2` 胜出（20/20 accepted + regime 分离）。`no-default` 证伪、`baseline` 塌缩复现 |
+| 生产 prompt 迁移 | ✅ 已完成 | §5.7：`regime-v2` 写进生产 `prompt.py` + `PROMPT_VERSION="planner-prompt/1.1"`；消融脚本冻结 1.0 快照保持对照稳定 |
 | A6 配置矩阵 A/B/C/L | **下一个** | 生产 prompt 采用 `regime-v2`；11-23 ~ 11-24 |
 
 ### 8.3 跨线联动待办

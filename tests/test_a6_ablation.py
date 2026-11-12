@@ -36,11 +36,21 @@ def test_four_variants_are_registered(ablation) -> None:
         assert hypothesis.strip()
 
 
-def test_baseline_matches_the_frozen_prompt(ablation) -> None:
+def test_baseline_is_frozen_legacy_prompt(ablation) -> None:
+    # The ablation's control must stay the A4 prompt (planner-prompt/1.0), not
+    # drift with production. production build_messages is now 1.1 (regime-v2).
+    table = ablation.TABLES[0]
+    messages = ablation.messages_baseline(table)
+    assert "First diagnose the regime" not in messages[0]["content"]
+    assert "name the current regime" not in messages[1]["content"]
+    assert "quiet or sideways" not in messages[1]["content"]
+
+
+def test_production_prompt_matches_regime_v2(ablation) -> None:
     from agent.planner import build_messages
 
     table = ablation.TABLES[0]
-    assert ablation.messages_baseline(table) == build_messages(table)
+    assert build_messages(table) == ablation.messages_regime_v2(table)
 
 
 def test_no_default_variant_drops_the_default_clause_only(ablation) -> None:

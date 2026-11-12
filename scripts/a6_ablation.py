@@ -54,12 +54,7 @@ from a4_probe import (  # noqa: E402
     score,
 )
 
-from agent.planner import (  # noqa: E402
-    TEMPLATES,
-    build_messages,
-    render_metrics,
-)
-from agent.planner.prompt import SYSTEM as _SYSTEM  # noqa: E402
+from agent.planner import TEMPLATES, render_metrics  # noqa: E402
 from agent.planner.prompt import render_catalogue  # noqa: E402
 
 OUT_DIR = REPO / "runs" / "a6"
@@ -76,6 +71,42 @@ _REGIME_BY_BLOCK = {
     23_200_000: "bearish",
     23_300_000: "quiet",
 }
+
+#: The A4 prompt (planner-prompt/1.0), frozen here so the ablation's control
+#: stays a historical record after production moves to 1.1 (regime-v2). This
+#: module must not drift when agent/planner/prompt.py changes.
+_LEGACY_SYSTEM = (
+    "You are a quantitative research agent trading a single crypto asset on a "
+    "decentralised exchange. You do not compute numbers; you choose one strategy "
+    "template, one direction and one threshold. All figures come from a "
+    "point-in-time table that ends at the cutoff block; you cannot see anything "
+    "after it. Answer with JSON only."
+)
+
+
+def _legacy_messages(table: Any) -> list[dict[str, str]]:
+    """The planner-prompt/1.0 ``build_messages``, kept byte-for-byte."""
+    user = "\n".join(
+        [
+            "Metrics at the cutoff:",
+            "",
+            render_metrics(table),
+            "",
+            "Templates:",
+            "",
+            render_catalogue(),
+            "",
+            "SELL uses the mirrored condition of the template; provide theta for the "
+            "BUY side and it will be negated for SELL.",
+            "",
+            'Respond with JSON: {"template_id": ..., "direction": "BUY"|"SELL", '
+            '"theta": "<decimal>", "reasoning_text": "<one or two sentences>"}',
+        ]
+    )
+    return [
+        {"role": "system", "content": _LEGACY_SYSTEM},
+        {"role": "user", "content": user},
+    ]
 
 
 def _render_catalogue_no_default() -> str:
@@ -97,7 +128,7 @@ def _render_catalogue_no_default() -> str:
 
 
 def messages_baseline(table: Any) -> list[dict[str, str]]:
-    return build_messages(table)
+    return _legacy_messages(table)
 
 
 def messages_no_default(table: Any) -> list[dict[str, str]]:
@@ -119,7 +150,7 @@ def messages_no_default(table: Any) -> list[dict[str, str]]:
         ]
     )
     return [
-        {"role": "system", "content": _SYSTEM},
+        {"role": "system", "content": _LEGACY_SYSTEM},
         {"role": "user", "content": user},
     ]
 
