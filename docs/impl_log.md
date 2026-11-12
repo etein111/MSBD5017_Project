@@ -716,8 +716,8 @@ report-facing、排除在哈希之外（与 `schemas/signal.py` 的选择一致�
 
 G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"。正反例我已经写成测试（共 87 条），但**张歆洁和张沛需要确认**：
 
-- 张歆洁：`DataEnvelope` 的字段（尤其 `params` / `response` 是否够存 `eth_getLogs` 分页结果）与 `dataset_root` 公式；
-- 张沛：**F1 的 `signal_id` ABI 编码变更**——这条不确认，C1 写出来的合约会和链下对不上。
+- 张歆洁：`DataEnvelope` 的字段（尤其 `params` / `response` 是否够存 `eth_getLogs` 分页结果）与 `dataset_root` 公式。**→ 实质已被她的 Track B 实现回答**（见 §8.1）：`origin/xinjie/track-b` 的 B1–B4 用 `DataEnvelope.params/response` 装日志分页、用冻结的 `dataset_root` 公式出 root，300 块真实试跑 + 290 测试通过。缺的只是她正式说一句"确认"。
+- 张沛：**F1 的 `signal_id` ABI 编码变更**——这条不确认，C1 写出来的合约会和链下对不上。**仍无进展。**
 
 ---
 
@@ -735,3 +735,60 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。
 首次作业 `765534` 的 0/20 就是这一项的真实失败（F6）；修复后 θ 稳定在 `0.020000000`，规范化后与 unguided 一致。
+
+---
+
+## 8. 待办清单（2026-11-12 整合）
+
+按"我的 A 线 / 跨线联动 / 阻塞项 / Track B 回填"四块归拢，随进展更新。
+
+### 8.1 队友分支审查记录
+
+`origin/xinjie/track-b`（张歆洁）已审，**未合并**。基于 `6432078`，4 个提交，对 `main` 是干净快进：
+
+| 提交 | 内容 |
+|---|---|
+| `2e9f86f` | B1 抓取器 + B2 CAS + B3 清单 + B4 PIT |
+| `a97f23f` | B6 解码器 + B8 数据字典 + Track B 交接文档 |
+| `fa6bff0` | I3 每日 live 运行脚本 |
+| `ebe78af` | RPC 对 HTTP 408 重试 |
+
+- 临时 worktree 全量测试 **290 passed**（同一 `.venv`），比交接文档写的 286/1skip 多出 B6 的 4 条——B6 已提交但交接文档没更新。
+- **零文件重叠**：只新增 `data/`、`scripts/`、`docs/`、`tests/`，未碰 `agent/` 或 `schemas/`。
+- **类型兼容已核对**：`data.quality.decode_inputs` 输出 `Swap(block_number, side, amount_base)` 与
+  `PoolSnapshot(block_number, sqrt_price_x96, liquidity, decimals0, decimals1, base_is_token0)`，
+  与 `agent/metrics/base.py` 逐字段一致；`data.manifest` 用 `schemas.canon.dataset_root` 出 root，
+  正是 `build_signal_record` 校验并喂给 `signal_id` 的值。
+
+### 8.2 我的 A 线（叶川）
+
+| 事项 | 状态 | 说明 |
+|---|---|---|
+| A6 prompt 消融 | **先做** | §5.5 模板塌缩：40 条全 `confirmed_breakout`/BUY/0.02，与 regime 无关。3 变体 × 20，约 2–3 GPU·min。不解决则 A6 只能声称"接口可用" |
+| A6 配置矩阵 A/B/C/L | 依赖消融 | 11-23 ~ 11-24 |
+
+### 8.3 跨线联动待办
+
+| 事项 | 责任线 | 状态 | 说明 |
+|---|---|---|---|
+| `borrow_rate` 标度核对 | A ↔ B6 | ⬜ 待联调 | B6 `decode_inputs` 返回 `borrow_rates: dict[int,int]`（原始 ray 单位），A2 定义按 1e27 处理。联调时确认是同一套标度，别重复除一次 |
+| C5 返回类型适配 | C | ⬜ 待转告 | §5.6：验证器拿 `ExecutionResult` 逐字段比对，`ExecutorError` 是管线失败不是 HOLD，`signal_id` 用 `build_signal_record` 不自己重算 |
+| B10 返回类型适配 | B | ⬜ 待转告 | 基线拿到 `ExecutionResult` 不是 `SignalRecord`；出记录须显式给 `entry_block` 与时间戳 |
+| B6/B8 全量质量验收 | B | ⬜ 待正式数据 | 试跑解码 173 笔 Swap / 3 条流动性 / 每资产 3 快照通过；正式 IS/OOS 全量解码待回填完成 |
+
+### 8.4 阻塞项（等人）
+
+| 事项 | 责任线 | 状态 |
+|---|---|---|
+| F1 `signal_id` ABI 编码确认 | 张沛 | ❌ 无进展；不确认则 C1 合约与链下对不上 |
+| `DataEnvelope` 字段 + `dataset_root` 公式确认 | 张歆洁 | 🟡 实质已被 track-b 实现回答，缺正式确认 |
+
+### 8.5 Track B 回填状态（2026-11-11 交接快照）
+
+| 窗口 | 区间 | 预期记录 | 进度 |
+|---|---|---:|---|
+| IS（2023 Q4） | 18,223,165–18,908,894 | 54,864 | 1,102 条（交接快照，仍在跑） |
+| OOS（2025 Q4） | 23,450,444–24,136,052 | 54,856 | 未启动 |
+
+- 公共 dRPC、每页 100 块、4 req/s。两窗口预计约 35 小时；日志在 `runs/b1/backfill.log`（机器本地，含凭据不入库）。
+- 正式清单（IS/OOS 完整 root）要等回填结束 + `scripts/build_manifest` 导出。
