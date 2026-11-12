@@ -19,9 +19,10 @@
 | **A3** | `MetricsTable` 确定性构建器 | ✅ 已完成 | 见 §5.4 |
 | **A4** | Planner（7 个模板 + `planner-choice` guided JSON） | ✅ 已完成（guided 20/20） | 见 §5.5 |
 | **A5** | 确定性执行器 `execute()` + 记录组装 | ✅ 已完成 | 见 §5.6 |
-| A6 | 配置矩阵 A/B/C/L | ⬜ 未开始 | 先做 prompt 消融（§5.5） |
+| **A6-pre** | 配置矩阵的 prompt 消融（4 变体） | ✅ 已完成，`regime-v2` 胜出（20/20 accepted + regime 分离） | 见 §5.7 |
+| A6 | 配置矩阵 A/B/C/L | ⬜ 未开始 | 生产 prompt 采用 `regime-v2`（§5.7） |
 
-**测试：275 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个，A5 新增 32 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：284 passed**（A1 新增 31 个，A2 新增 33 个，A3 新增 26 个，A4 新增 50 个，A5 新增 32 个，A6-pre 新增 9 个）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 A4 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A4 无关，留作单独的清理提交。
 
 ---
@@ -694,6 +695,67 @@ report-facing、排除在哈希之外（与 `schemas/signal.py` 的选择一致�
 
 ---
 
+## 5.7 A6 前置：prompt 消融（已完成）
+
+§5.5 记录的风险（模板塌缩）在 A6 之前必须先解决。消融用同一批三张合成表（bullish / bearish /
+quiet），guided only，四变体 × N=20：
+
+| 变体 | accepted | 不同选择数 | 模板分布 | 方向 | 结论 |
+|---|---|---|---|---|---|
+| `baseline` | 20/20 | 1 | `confirmed_breakout` ×20 | BUY ×20 | 塌缩复现 |
+| `no-default` | 20/20 | 1 | `confirmed_breakout` ×20 | BUY ×20 | 删 default 值**无效**，默认值锚定证伪 |
+| `regime-first` | 14/20 (70%) | 3 | breakout 7 / carry 7 / trend 6 | BUY 13 / SELL 7 | 打破塌缩，但 quiet 全被 range 拒 |
+| **`regime-v2`** | **20/20** | 3 | breakout 7 / carry 7 / trend 6 | BUY 13 / SELL 7 | **胜出** |
+
+**regime→选择的映射（regime-v2 与 regime-first 完全一致，只是 quiet 不再被拒）：**
+
+| regime | 模板 | 方向 | θ |
+|---|---|---|---|
+| bullish | `confirmed_breakout` | BUY | 0.02 |
+| bearish | `carry_regime` | SELL | 0.05 |
+| quiet | `trend_follow` | BUY | 0.005–0.015（合法，执行时 HOLD） |
+
+### 消融得到的三条结论
+
+1. **`no-default` 证伪**：目录里删掉 `default X` 塌缩不变 → 不是默认值锚定。
+2. **`regime-first` 是方向**：system prompt 要求"先诊断 regime 再选模板"，方向随 regime 翻转
+   （bearish→SELL）、模板从 1 变 3。
+3. **quiet 是唯一失败点，根因是 DSL 无 HOLD**：quiet 市场模型想表达"极弱触发"，挑 `trend_follow`
+   但 θ=0.001 < 0.002 下限，被 range 检查拒掉（6/20）。执行器本身会 HOLD，所以正确做法不是扩
+   schema，而是让模型选**合法且保守**的 θ。
+
+### regime-v2 的两个改动（相对 regime-first）
+
+- system 加一句：**"The threshold must stay inside the template's listed allowed range, even
+  when the signal is weak."**
+- user 加一句：**"A quiet or sideways market does not force a tiny threshold … a conservative
+  valid theta that keeps the trigger dormant is fine."**
+
+### 附带发现
+
+模型在 guided 下**从不写 `reasoning_text`**（该字段可省略），所以多样化是 system prompt 驱动的，
+不是 chain-of-thought 驱动。`regime-v2` 的 regime 分离与 `regime-first` 相同，证明这两句话只修
+quiet 的 θ，没有引入新的选择偏差。
+
+### 作业与成本
+
+| 作业 | 内容 | 耗时 |
+|---|---|---|
+| `776277` | 小范围 N=6（3 变体）验证链路 | 1:29 |
+| `776284` | 全量 N=20（3 变体） | 1:20 |
+| `776299` | 小范围 N=6（4 变体，含 regime-v2） | 1:30 |
+| `776324` | 全量 N=20（4 变体，确认 regime-v2） | 1:26 |
+
+合计约 6 GPU·min。预算 19200 未动。
+
+### 下一步（A6）
+
+`regime-v2` 的两句话要写进生产 `agent/planner/prompt.py`（system 文案 + user 里的 quiet 指引），
+A6 配置矩阵就用它。生产 prompt 目前**没有** hash/版本（`catalogue_hash` 只管模板），改动生产
+prompt 前需决定要不要顺手加一个 prompt 版本字符串——见 §8.2 的 A6 任务。
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -764,8 +826,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 
 | 事项 | 状态 | 说明 |
 |---|---|---|
-| A6 prompt 消融 | **先做** | §5.5 模板塌缩：40 条全 `confirmed_breakout`/BUY/0.02，与 regime 无关。3 变体 × 20，约 2–3 GPU·min。不解决则 A6 只能声称"接口可用" |
-| A6 配置矩阵 A/B/C/L | 依赖消融 | 11-23 ~ 11-24 |
+| A6 prompt 消融 | ✅ 已完成 | §5.7：`regime-v2` 胜出（20/20 accepted + regime 分离）。`no-default` 证伪、`baseline` 塌缩复现 |
+| A6 配置矩阵 A/B/C/L | **下一个** | 生产 prompt 采用 `regime-v2`；11-23 ~ 11-24 |
 
 ### 8.3 跨线联动待办
 
