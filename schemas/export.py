@@ -63,7 +63,12 @@ def export(outdir: Path, *, inline: bool = False) -> list[Path]:
         if inline:
             schema = _inline_refs(schema)
         path = outdir / f"{name}.schema.json"
-        path.write_text(json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        # newline="\n" keeps the digest of the exported file independent of the
+        # platform: the test suite compares these bytes on Windows too, and CRLF
+        # would make a correct export look stale.
+        path.write_text(
+            json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
         written.append(path)
     return written
 

@@ -7,3 +7,17 @@ __pycache__/
 runs/
 *.log
 *.egg-info/
+
+# Track C / local tooling
+.python-deps/
+.tools/
+contracts/out/
+contracts/cache/
+contracts/lib/
+.env
+
+# Generated fixtures: `make eval-example` recreates them from scripts/make_example_records.py
+eval/results/example/runs/
+
+# Scratch copy prepared for uploading (docs/track_c_handover.md §5)
+_upload/
