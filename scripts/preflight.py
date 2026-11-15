@@ -182,6 +182,22 @@ def _a6_profiles() -> str:
     )
 
 
+@check("I1 orchestrator wiring")
+def _i1_wiring() -> str:
+    from agent.llm import build_body  # noqa: PLC0415
+    from agent.orchestrator import CONFIGS, RecordingSubmitter, RuleSource  # noqa: PLC0415
+
+    body = build_body(
+        [{"role": "user", "content": "x"}], {"type": "object"}, model="m", max_tokens=8
+    )
+    assert "guided_decoding_backend" not in body, "F4: backend is server-side"
+    assert body["guided_json"] == {"type": "object"}
+    assert body["temperature"] == 0
+    assert set(CONFIGS) == {"A", "B", "C", "L"}
+    assert callable(RuleSource) and callable(RecordingSubmitter)
+    return f"{len(CONFIGS)} configs, model body ok"
+
+
 @check("model weights present and complete")
 def _model_present() -> str:
     model_dir = Path("/scratch/mscbdtspod2026/cyeah/m5017/models/Qwen2.5-7B-Instruct")
@@ -287,6 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     _a4_probe_dry_run()
     _a6_ablation_dry_run()
     _a6_profiles()
+    _i1_wiring()
     _model_present()
     _slurm_headers(args.slurm)
     _gpu_budget(args.slurm)

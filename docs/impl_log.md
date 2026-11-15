@@ -21,9 +21,12 @@
 | **A5** | 确定性执行器 `execute()` + 记录组装 | ✅ 已完成 | 见 §5.6 |
 | **A6-pre** | 配置矩阵的 prompt 消融（4 变体） | ✅ 已完成，`regime-v2` 胜出（20/20 accepted + regime 分离） | 见 §5.7 |
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
+| **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
-**测试：307 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
-A6 改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 有 13 条历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与 A6 无关，留作单独的清理提交。
+**测试：473 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +26、模型客户端 +7；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
+
+**新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码）。集群 `m5017` 环境需重新 `pip install -e ".[dev]"` 后再跑 preflight。
 
 ---
 
@@ -224,7 +227,7 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 
 ## 3. 测试用例
 
-运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **307 passed**。
+运行：`make test`（或 `.venv/bin/python -m pytest`）。当前 **473 passed**（含 B/C 线随 main 合入的测试）。
 
 | 文件 | 用例数 | 覆盖什么 |
 |---|---|---|
@@ -243,6 +246,8 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 | `tests/test_executor_purity.py` | 6 | 执行器目录无网络/时钟/随机导入；`execute` 签名与返回类型（G4 修订后为 `ExecutionResult`）；`build_signal_record` 签名；`EXECUTOR_VERSION`；`codeHash` 稳定且版本敏感 |
 | `tests/test_a6_ablation.py` | 9 | 四个 prompt 变体注册；baseline 冻结为 1.0、生产 prompt == regime-v2；no-default 只删默认值子句；各变体含 cutoff 与全模板；request 仅 `guided_json`；dry-run |
 | `tests/test_profiles.py` | 22 | 四个 profile 的旋钮与 `reuse` 不变量；B/C `artifact_hashes` 相等（复用）；C 锚定 B 的产物；A 无 plan/record；L 越界被记录、strict 层拒绝同查询；四条线同表；guided schema 与导出文件一致 |
+| `tests/test_orchestrator.py` | 26 | 请求绑定（同表同 cutoff）；`RuleSource` 与 `LLMSource` 同一执行器；`RecordingSubmitter` 的承诺高度与 trialIndex；bundle 摘要校验与篡改检出；run 目录可被 `load_run_dir` 消费；**编排器产物过真验证器得到 `complete`** |
+| `tests/test_llm_client.py` | 7 | `guided_json` 请求字段、无请求级 backend、`temperature=0`；4xx 不重试、5xx 重试；畸形载荷报 `ModelError` |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -848,6 +853,76 @@ journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `stri
 
 ---
 
+## 5.9 I1 · 端到端编排（rule → LLM 同一管线）
+
+### 交付物
+
+| 文件 | 内容 |
+|---|---|
+| `agent/orchestrator.py` | `SignalRequest` / `produce_signal` / `run_signal` / `write_bundle` / `write_run_directory`；`PlanSource` 协议 + `RuleSource` / `LLMSource`；`RecordingSubmitter`；`attach_table` |
+| `agent/llm/client.py` | `VLLMCaller`（`ModelCaller` 的生产实现）+ `build_body`（F4 请求形状的唯一出处） |
+| `scripts/i1_run.py` | 从 B9 回放窗口逐 (cutoff, asset) 跑完整管线：重建 envelope → 解码 → 建表 → 产信号 → 记录承诺 → 写 run 目录；可选 `--verify`（C7 式实时 RPC） |
+
+### 管线
+
+```
+DatasetManifest + MetricsTable
+   │  PlanSource: RuleSource(冻结规则) | LLMSource(A6 profile B/C/L)
+   ▼
+SignalPlan → execute() → ExecutionResult → build_signal_record() → SignalRecord
+   │                                              │
+   │ verifier.ledger.build_chain_commit()          │
+   ▼                                              ▼
+ChainCommit(11 参数 + calldata)          run-record/1.0
+```
+
+`produce_signal` 不碰 I/O；`run_signal` 只多两个注入点（`LedgerSubmitter`、验证回调）；落盘全部集中在 `write_run_directory`。
+
+### 四条结构约束（每条都消除一类 bug）
+
+1. **一张表、一个 cutoff**：`SignalRequest.__post_init__` 拒绝 `table.as_of_block != manifest.cutoff_block`、资产不在 `manifest.assets`、`entry <= cutoff`。用数据集未承诺的表算信号，是 PIT 论证唯一不能承受的失败。
+2. **指标表属于数据集**：`write_bundle` 要求 `manifest.files[]` 含 `artifacts/metrics_table.json`，且逐文件校验摘要；不会「顺手补进去」（那会改变已承诺的 `dataset_root`）。需要补时用 `attach_table()` 显式做，且在被承诺**之前**。这就是 C 线 §10.3 的要求。
+3. **规划源是接缝不是分支**：plan.md §E.4 从手写规则切到 LLM，两者都是 `PlanSource`，下游完全不知道谁产出的计划——承诺与验证是**同一段代码**。
+4. **锚定是注入的**：`run_signal` 接受 `LedgerSubmitter` 与验证回调，默认不碰网络。`RecordingSubmitter` 给回放信号一个合法承诺高度（`max(entry, cutoff+finality)`）与单调 trialIndex。
+
+### run 目录（`write_run_directory`）
+
+```
+<out>/<config>/<run_id>.json             run-record/1.0 —— eval.replay 的输入
+<out>/commits/<config>/<run_id>.json     11 个链上参数 + calldata + source/prompt_version
+<out>/bundles/<config>/<run_id>/         manifest.json + envelopes/ + artifacts/{plan,signal,metrics_table}.json
+```
+
+bundle 放在 `<config>/` **之外**是刻意的：`eval.records.load_run_dir` 会递归解析配置目录下所有 `*.json`，bundle 放进去会被当成 run record 解析失败。
+
+### 验收证据
+
+`tests/test_orchestrator.py::test_bundle_passes_the_verifier_end_to_end`：拿项目自带的合成自洽数据集（`verifier.demo`），经**本编排器**重跑，交给 **C 线真验证器**，得到 `verdict == "complete"`。这就是 I1 验收「验证器对全部信号输出 true」的离线证据。
+另有 `test_run_record_matches_the_eval_format` 用 `eval.records.SignalOutcome.from_dict` 双向钉死记录格式，`test_run_directory_layout_is_what_i2_reads` 用 `load_run_dir` 证明 I2 能直接消费。
+
+### 测试（I1 26 个 + 模型客户端 7 个，全 CPU）
+
+| 覆盖 | 要点 |
+|---|---|
+| 请求绑定 | 异 cutoff 表 / entry≤cutoff / 未知 config 全部拒绝 |
+| 生产 | 记录绑定计划与数据集；计划绑定错误块被拒；forward_return 为十进制字符串 |
+| 双源 | `RuleSource` 走同一执行器；`LLMSource` 用桩模型规划，`prompt_version` 记录为 `planner-prompt/1.1`；free-text profile 被 LLMSource 拒绝；deps 错位被拒 |
+| 锚定 | 默认 `max(entry, cutoff+finality)`；太靠近 cutoff 被拒；trialIndex 单调 |
+| 文件 | 缺 `attach_table` 被拒；多/缺文件被拒；字节篡改被拒 |
+| 端到端 | 编排器产物过真验证器；事后篡改表被验证器抓到 |
+| 模型客户端 | guided_json 请求字段、无请求级 backend、4xx 不重试、5xx 重试 |
+
+### 已定边界与跨线事项
+
+| 事项 | 说明 |
+|---|---|
+| `dataset_root` 与 B9 不同 | `points.json` 的 root 只覆盖 envelope；I1 发布的 bundle 把指标表也纳入 `files[]`，root 随之改变。**I2 应消费 I1 的 bundle，不要拿 `points.json` 的 root 对账**；这也等于把 §10.3 的缺口在 I1 侧补上（建议 B 线正式发布时同步） |
+| L 配置 | `LLMSource` 可跑 L profile 的规划，但**泄漏注入实验**仍由 `eval.injection` 负责（它构造的是真正带越界 envelope 的 bundle）；I1 不重做 |
+| 真实上链 | `RecordingSubmitter` 只记录承诺；发 `commitSignal` 是 I3（`verifier.ledger.LedgerSubmitter` + 钱包）。`--verify` 是 C7 式实时检查，不是本地证明 |
+| 每 (cutoff, asset) 一份 manifest | 每个资产的指标表不同，所以 bundle 里只含该资产的表；envelope 集合仍是父数据集的全集（暂未按池子裁剪，L1 抽样时再优化） |
+
+---
+
 ## 6. 阻塞项（需要人决定）
 
 ### B1 · 主模型改为 Qwen2.5-7B-Instruct（Llama 授权不可得）
@@ -886,7 +961,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A4 | Planner（6–8 个模板 + guided JSON） | 11-18 ~ 11-20 | ✅ 已完成（§5.5）；guided 20/20 |
 | A5 | 执行器实现 | 11-20 ~ 11-22 | ✅ 已完成（§5.6）；G4 返回类型拆分为 `ExecutionResult` + `build_signal_record` |
 | A6 | 配置矩阵 A/B/C/L | 11-23 ~ 11-24 | ✅ 已完成（§5.8）；先做 prompt 消融（§5.7） |
-| I1 | 端到端编排：rule-plan → LLM-plan 切流，把 A6 profile 接到真实抓取/验证 | 11-24 ~ 11-25 | **下一个**；A6, B 线数据 |
+| I1 | 端到端编排：rule-plan → LLM-plan 切流，把 A6 profile 接到真实抓取/验证 | 11-24 ~ 11-25 | ✅ 已完成（§5.9）；A6, B 线数据 |
+| R5 | 局限、伦理、结论（英文） | 11-26 ~ 11-27 | **下一个**；骨架已起草，数字等 I2/I3 |
 
 **A4 的一个额外测试项（由 F2 引出）：** 7B 模型在 guided JSON 下输出**字符串阈值**的稳定性要单独统计，不计入总通过率。
 首次作业 `765534` 的 0/20 就是这一项的真实失败（F6）；修复后 θ 稳定在 `0.020000000`，规范化后与 unguided 一致。
@@ -922,7 +998,8 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A6 prompt 消融 | ✅ 已完成 | §5.7：`regime-v2` 胜出（20/20 accepted + regime 分离）。`no-default` 证伪、`baseline` 塌缩复现 |
 | 生产 prompt 迁移 | ✅ 已完成 | §5.7：`regime-v2` 写进生产 `prompt.py` + `PROMPT_VERSION="planner-prompt/1.1"`；消融脚本冻结 1.0 快照保持对照稳定 |
 | A6 配置矩阵 A/B/C/L | ✅ 已完成 | §5.8：`agent/profiles/`（spec/runner/anchor）+ 22 个 CPU 测试。C 复用 B 为结构性事实；L 越界被记录 |
-| I1 端到端编排 | **下一个** | 把 profile 接到真实抓取/验证；rule-plan → LLM-plan 切流（11-24 起） |
+| I1 端到端编排 | ✅ 已完成 | §5.9：`agent/orchestrator.py` + `scripts/i1_run.py` + `agent/llm/`；26 个 CPU 测试，含编排器产物过真验证器 |
+| R5 局限/结论 | **下一个** | 英文骨架 `report/R5_limitations.md`；结论数字等 I2/I3 |
 
 ### 8.3 跨线联动待办
 
