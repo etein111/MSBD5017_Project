@@ -89,6 +89,32 @@
 4. **张歆洁**：Sepolia 就绪后启动 I3 每日实盘；同步修 `files[]` 与 `borrow_rate`。
 5. **叶川 + 张沛**：R5 / R4 填数字；**张歆洁**：R2/R3 合稿。
 
+## 7. I1 真实运行（作业 782414）暴露的问题
+
+2026-11-15 在 SuperPOD 上跑的一次真实链路（IS cutoff 18,259,265，2,894 envelope，Qwen2.5-7B，
+verdict `complete`）。以下是**从产物里实际读出来的**问题，按是否阻塞 I2/I3 排序。
+
+| # | 问题 | 证据 | 影响 | 责任 | 修法 |
+|---|---|---|---|---|---|
+| 1 | **`forward_return` 没算** | `12_run_record.json` 为 `null`；父数据集到 18,908,894，而 `horizon_end=18,266,565` 在其中 | I2 的 E2（命中率/收益）跑不了 | 叶川 | `i1_replay_from_dataset.py` 从父数据集取 entry 与 horizon 末的状态样本，算 `exit/entry−1` 写进 `meta.json`（不进 manifest） |
+| 2 | **`commit_timestamp` 缺失** | `16_run_record_final.json` 为 `null` | E3 的秒级延迟不可测（块级延迟 = 100 可用） | 叶川 | `RecordingSubmitter` 回执带 `timestamp`（`cutoff_ts + 12×(block−cutoff)`） |
+| 3 | **trialIndex 每个进程从 1 重置** | `trial_index=1`（`RecordingSubmitter(start_index=1)`） | DSR 的 `N` 跨 run 不可审计 | 叶川 + 张沛 | 回放用持久化计数器或按 `(config, cutoff, asset)` 派生；实盘用链上 `trialIndex` |
+| 4 | **失败的 LLM 调用不计入 trial** | 每次调用是一次试验，但只有成功出记录才 +1 | `N` 被低估，deflation 偏乐观 | 张沛 + 叶川 | 用合约已有的 `commitTrial(hash)` 记录未产出信号的试验；I1 在 `ProfileError` 时也写 trial |
+| 5 | **L1 每条 envelope 产生 2 条 check** | `15_verification.json` 833 KB / 5,820 条；2,894×2 | 5.5 万 envelope 的真实窗口会生成 11 万条，报告不可读 | 张沛 | 按计数聚合，只保留前 N 条失败明细（文件摘要检查已经这么做） |
+| 6 | **`same_capture=true`** | `15_verification.json` notes | L1 不是独立证据 | 张沛 | C7 用两个实时 RPC 端点（脚本已支持 `--data-rpc/--independent-rpc`） |
+| 7 | **`confidence` 跨模板不可比** | 结果 0.0153 = `|0.025317−0.01| / max(0.01,1)` | 报告里像"把握很小"；z-score 模板的分母又是 θ 本身 | 叶川 | 改成相对余量 `|lhs−rhs|/|rhs|`，或在定义里写明它只做模板内比较 |
+| 8 | **首次模型调用 7.85 s（含 CUDA graph 捕获）** | `07_model_response.json` | 直接拿它算 E3 延迟会偏高 | 叶川 | 跑批前发一条 warmup，统计时剔除 |
+| 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | I2 统计 θ 与默认值重合率、跨 cutoff 分布 |
+| 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | 把 bundle 发布到 GitHub release/IPFS 后用公开 URI 重跑承诺 |
+| 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | 用 `LedgerSubmitter` 返回的真实地址 |
+| 12 | **`liquidity_change` 单窗口 −54%** | `04_table.json`（3600） | 可能是真实 LP 撤离，也可能是解码/单位问题 | 张歆洁 | B6 加一条：单窗口 `liquidity_change` 超阈值时抽查对应 Mint/Burn 日志 |
+| 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
+| 14 | **preflight 的 GPU 预算检查在本账号不可用** | 集群 `sacctmgr show account` 权限拒绝 | 无法自动核对累计 GPU 分钟 | 叶川 | 改用 `sacct -A` 估算；或向管理员要只读权限；暂时人工记账 |
+| 15 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
+
+**结论：** 阻断 I2 的是 #1–#3（没有收益、秒级延迟、可审计的 N）；影响结论可信度的是 #4–#6；
+其余是报告表述与运维问题。前六条应在 11-24 功能冻结前解决。
+
 ## 6. 可选扩展（时间有余再做，不阻塞交付）
 
 | 事项 | 归属 | 说明 |
