@@ -470,3 +470,16 @@ def test_request_for_binds_the_replay_point(scenario) -> None:
     assert request.horizon_blocks == scenario.commitment.horizon_blocks
     assert request.forward_return == Decimal("0.01")
     assert request.run_id.startswith("rule-B-")
+
+
+def test_demo_script_runs_and_verifies(tmp_path) -> None:
+    from scripts.i1_demo import run_demo
+
+    lines, where = run_demo(tmp_path / "demo")
+    by_config = {line.config: line for line in lines}
+
+    assert set(by_config) == {"A", "B", "C"}
+    assert by_config["A"].signal_id == ""          # free text: no signal
+    assert by_config["B"].committed is None        # B does not anchor
+    assert by_config["C"].verdict == "complete"    # C anchors and verifies
+    assert (where["root"] / "C" / "demo-C.json").is_file()

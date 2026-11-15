@@ -862,6 +862,7 @@ journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `stri
 | `agent/orchestrator.py` | `SignalRequest` / `produce_signal` / `run_signal` / `write_bundle` / `write_run_directory`；`PlanSource` 协议 + `RuleSource` / `LLMSource`；`RecordingSubmitter`；`attach_table` |
 | `agent/llm/client.py` | `VLLMCaller`（`ModelCaller` 的生产实现）+ `build_body`（F4 请求形状的唯一出处） |
 | `scripts/i1_run.py` | 从 B9 回放窗口逐 (cutoff, asset) 跑完整管线：重建 envelope → 解码 → 建表 → 产信号 → 记录承诺 → 写 run 目录；可选 `--verify`（C7 式实时 RPC） |
+| `scripts/i1_demo.py` | 一条命令的离线演示：合成数据集 → A/B/C 三种配置 → 写 run 目录 → C 交真验证器 → 打印 verdict |
 
 ### 管线
 
@@ -894,6 +895,15 @@ ChainCommit(11 参数 + calldata)          run-record/1.0
 ```
 
 bundle 放在 `<config>/` **之外**是刻意的：`eval.records.load_run_dir` 会递归解析配置目录下所有 `*.json`，bundle 放进去会被当成 run record 解析失败。
+
+### 怎么跑（演示）
+
+```bash
+python scripts/i1_demo.py --out runs/i1-demo      # 或 make i1-demo
+python -m eval.replay --runs runs/i1-demo --out runs/i1-demo/eval --synthetic
+```
+
+第一条不需要 GPU / 私钥 / 网络，会在 `runs/i1-demo/` 写出 A/B/C 三份 run record、C 的 commit 与 bundle，并用 C 线真验证器打印 `verdict=complete`。第二条把这三份记录喂给 I2 的评估，验证 I1→I2 的格式契约。两者产出都是**合成数据**，脚本会自己打印警告。
 
 ### 验收证据
 
