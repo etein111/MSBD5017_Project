@@ -66,7 +66,6 @@
 | 2 | 本地装不了 Foundry | C2 的 `forge test` | 张沛 | 换一台能访问 GitHub 的机器跑 `forge test -vv` |
 | 3 | ~~I1 分支未合入~~ | — | — | ✅ 已合入（PR #2 → `c7ff78a`）；`verifier/levels.py` 请张沛合并后复核 |
 | 4 | 回填数据位置未交接 | 叶川的第 2 项 | 张歆洁 | 给出 B9 目录 + B3 数据集路径 |
-| 5 | GPU 预算（19200 GPU·min） | LLM 源回放 | 叶川 | 跑前 `scripts/preflight.py --slurm`；先小样本 |
 
 > 部署环境（例如个人把代码放到自己的集群、环境里缺某个依赖）属于各人的运维选择，不计入项目阻塞项。
 
@@ -111,12 +110,11 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | 用 `LedgerSubmitter` 返回的真实地址 |
 | 12 | **`liquidity_change` 单窗口 −54%** | `04_table.json`（3600） | 可能是真实 LP 撤离，也可能是解码/单位问题 | 张歆洁 | B6 加一条：单窗口 `liquidity_change` 超阈值时抽查对应 Mint/Burn 日志 |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
-| 14 | **preflight 的 GPU 预算检查在本账号不可用** | 集群 `sacctmgr show account` 权限拒绝 | 无法自动核对累计 GPU 分钟 | 叶川 | 改用 `sacct -A` 估算；或向管理员要只读权限；暂时人工记账 |
-| 15 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
+| 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
 
 **2026-11-15 代码审查：** PR #2 合并前做了一轮 high-effort 审查，10 条发现全部属实并已修（窗口标签校验、C 不允许重新决策、trial 计数与时间戳、非 envelope 文件、只给一个 RPC、记录绑定、单点失败隔离、预算检查不可读、slurm preflight 漏 `--slurm`），每条有回归测试，486 passed。
 
-**2026-11-15 已修（叶川）：** #1 前瞻收益由父数据集计算；#2 回执带区块时间戳；#3 `trials.json` 持久计数（B 的决策也占一个 trial）；#8 跑批前 warmup；#13 文件清单单独落盘；#14 预算上限可用 `GPU_LIMIT_MIN` 或默认 19200。
+**2026-11-15 已修（叶川）：** #1 前瞻收益由父数据集计算；#2 回执带区块时间戳；#3 `trials.json` 持久计数（B 的决策也占一个 trial）；#8 跑批前 warmup；#13 文件清单单独落盘。
 #4 部分解决：失败的调用会先占用一个 trial 号，但还没有链上 `commitTrial` 事件（等 I3）。
 
 **结论：** 阻断 I2 的 #1–#3 已修；#4–#6 仍需张沛（trial 事件、L1 聚合、独立 RPC）。
