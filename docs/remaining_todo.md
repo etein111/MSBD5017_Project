@@ -28,7 +28,7 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | 把 `ychuan/i1-orchestrator` 合入 main | ⬜ | 需一位队友 review；含 I1 编排器 + `agent/llm/` + 33 个测试 + R5 草稿 |
+| 1 | 把 `ychuan/i1-orchestrator` 合入 main | 🟡 **PR #2 已开**（19 文件，+4813/−34，`MERGEABLE`/`CLEAN`） | 需一位队友 review；跨线改动 `verifier/levels.py` 请张沛确认 |
 | 2 | 用 **rule 源**跑一版 I1 真实回放（CPU，无 GPU） | ✅ 已完成 | IS+OOS 共 104 信号/配置（B/C），C 从 B 复用；见 impl_log §5.9 |
 | 3 | 用 **LLM 源**跑一版 I1（vLLM + guided JSON），带打点 | ✅ 已完成 | 作业 782414：真实 IS 数据 + Qwen2.5-7B，1 个信号，`verdict=complete`；打点在 `runs/i1-gpu-demo/` |
 | 4 | 把 I1 产物交给 I2（张沛） | ⬜ | 第 2/3 项完成后立即交接 |
@@ -65,7 +65,7 @@
 | 1 | Sepolia 没有私钥与测试币 | I3、真实锚定与强时序 claim（回放可用模拟承诺，但只有实盘能支撑 `commit ≤ entry`） | 张沛 | 按 `docs/sepolia_deployment.md` 两条命令；领水龙头 ETH |
 | 2 | 本地装不了 Foundry | C2 的 `forge test` | 张沛 | 换一台能访问 GitHub 的机器跑 `forge test -vv` |
 | 3 | 集群 `m5017` 没有 `eth-abi` | preflight / 全量测试在集群上跑 | 任意人 | 在集群 `pip install -e ".[dev]"`（C 线新依赖） |
-| 4 | I1 分支未合入 | I2 依赖的 run-record 生产者 | 叶川 + 一位 reviewer | 开 PR → review → 合入 |
+| 4 | I1 分支未合入（PR #2 已开） | I2 依赖的 run-record 生产者 | 叶川 + 一位 reviewer | review PR #2 → 合入；`verifier/levels.py` 需张沛签字 |
 | 5 | 回填数据位置未交接 | 叶川的第 2 项 | 张歆洁 | 给出 B9 目录 + B3 数据集路径 |
 | 6 | GPU 预算（19200 GPU·min） | LLM 源回放 | 叶川 | 跑前 `scripts/preflight.py --slurm`；先小样本 |
 
@@ -76,7 +76,7 @@
 | 1 | `signal_id` = `abi.encodePacked`（129 字节），5 个向量逐字节一致 | ✅ C 线已确认，A 线 §8.4 可销项 |
 | 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ⬜ 待张歆洁 × 叶川核对 |
 | 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线发布路径待改 |
-| 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | 🟡 I1 已让两侧兼容并有回归测试；**待张沛 review** |
+| 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | 🟡 PR #2 已兼容两侧并有回归测试；**待张沛 review 后合入** |
 | 4 | I2 的 L1 抽样规模写进 R4 | ⬜ 待张沛定 |
 | 5 | 实盘窗口起始日（11-16）与信号节奏 | ⬜ 待张歆洁确认 |
 | 6 | 回放与实盘的承诺时序分开报告（R2 风险） | ✅ 已在 R4 §5.6 / R5 §6.4 写明 |
@@ -111,6 +111,8 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
 | 14 | **preflight 的 GPU 预算检查在本账号不可用** | 集群 `sacctmgr show account` 权限拒绝 | 无法自动核对累计 GPU 分钟 | 叶川 | 改用 `sacct -A` 估算；或向管理员要只读权限；暂时人工记账 |
 | 15 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
+
+**2026-11-15 代码审查：** PR #2 提交前做了一轮 high-effort 审查，10 条发现全部属实并已修（窗口标签校验、C 不允许重新决策、trial 计数与时间戳、非 envelope 文件、只给一个 RPC、记录绑定、单点失败隔离、预算检查不可读、slurm preflight 漏 `--slurm`），每条有回归测试，486 passed。
 
 **2026-11-15 已修（叶川）：** #1 前瞻收益由父数据集计算；#2 回执带区块时间戳；#3 `trials.json` 持久计数（B 的决策也占一个 trial）；#8 跑批前 warmup；#13 文件清单单独落盘；#14 预算上限可用 `GPU_LIMIT_MIN` 或默认 19200。
 #4 部分解决：失败的调用会先占用一个 trial 号，但还没有链上 `commitTrial` 事件（等 I3）。
