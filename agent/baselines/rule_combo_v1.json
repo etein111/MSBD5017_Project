@@ -1,0 +1,19 @@
+{
+  "search_version": "rule-combo-search/1",
+  "selected_on": {
+    "window": "is",
+    "parent_dataset_root": "0x154d1344015a45be25d96686cffa78520c0620fb52730c147eb75b28a982857e",
+    "cutoffs": 26
+  },
+  "objective": "max mean signed forward return; ties by hit rate, then candidate id",
+  "min_trades": 15,
+  "trial_count": 48,
+  "selected": {
+    "metric": "price_momentum",
+    "window": 7200,
+    "theta": "0.005",
+    "volume_z_min": "1",
+    "mode": "follow",
+    "candidate_id": "price_momentum@7200>0.005|vz>1|follow"
+  }
+}
