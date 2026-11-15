@@ -35,8 +35,8 @@
 |---|---|---|---|
 | **B7 第三方复核** | 我自己从公开链接校验过 | 请一位组员在自己的机器上跑一次 `scripts.publish verify`（命令见第 3 节） | 组员 |
 | **I3 短前瞻实验** | [`scripts/live_daily.py`](../scripts/live_daily.py) 和测试已就绪 | 部署后接链上承诺，每日运行两周，目标 ≥ 24 个信号 | Track C 的 Sepolia `SignalLedger` |
-| **R2 相关工作** | 未开始 | 不要把 preprint 写成已发表 | 无，现在就能写 |
-| **R3 信任模型与系统设计** | 未开始 | 和张沛的 R1 合成"方法"一章 | 可以先起草 |
+| **R2 相关工作** | 英文初稿在 [`report_r2_r3_draft.md`](report_r2_r3_draft.md)，文献论断都标了 `[TODO: verify]` | 逐篇读原文，核对后删掉标记；preprint 不能写成已发表 | 无 |
+| **R3 信任模型与系统设计** | 英文初稿同上，Track B 部分按实际实现写完，合约和验证器段落标了 `[TRACK C]` | 和张沛对齐 `trust_model.md` 和 R1，再合成"方法"一章 | 张沛 |
 
 ## 3. 复现命令
 
