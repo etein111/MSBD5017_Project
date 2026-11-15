@@ -39,3 +39,21 @@ incomplete or conflicting snapshots. Run it over envelopes from a complete B1 ex
 `data.quality.verify_contract_metadata` independently checks pool token order, ERC-20
 decimals, and the Aave proxy implementation at a pinned block. If an ABI changes,
 the decoder rejects an unexpected response width.
+
+## Full-data quality findings (2026-11-15)
+
+`scripts/quality_report.py` passes on both complete windows. Numbers are in
+[the Track B acceptance record](track_b_acceptance.md).
+
+- **Zero-liquidity Burn events.** Uniswap V3 rejects a zero-liquidity Mint, so every
+  zero-delta `LiquidityChange` is a `Burn(0)`: an LP settling fees without moving the
+  position. They are kept as decoded and do not affect `liquidity_change`, which reads
+  pool state.
+- **Large sample moves are real.** The largest 100-block move is −12.85% for WETH at
+  block 23,550,144 (2025-10-10 21:55 UTC), the market-wide liquidation event; WBTC moved
+  −7.73% at the same sample.
+- **Local depth spikes.** `liquidity_depth` measures virtual reserves in the active band.
+  Around volatile periods it can briefly reach many times its median (OOS WETH: about
+  $50B against a $154M median) when LPs concentrate liquidity at the current tick.
+- **Borrow rate units.** Raw ray values divided once by 1e27 give 0.14%–16.8% APR across
+  both windows, confirming the decoder and `metrics/1.0` agree on scale.
