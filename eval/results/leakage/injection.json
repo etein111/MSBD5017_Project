@@ -1,0 +1,50 @@
+{
+  "cases": [
+    {
+      "caught": null,
+      "delta_blocks": 0,
+      "detail": "",
+      "expected": "clean",
+      "failure_code": null,
+      "false_positive": false,
+      "verdict": "complete"
+    },
+    {
+      "caught": true,
+      "delta_blocks": 3600,
+      "detail": "eth_call read block 23103600 > cutoff 23100000",
+      "expected": "PIT_VIOLATION",
+      "failure_code": "PIT_VIOLATION",
+      "false_positive": null,
+      "verdict": "failed"
+    },
+    {
+      "caught": true,
+      "delta_blocks": 21600,
+      "detail": "eth_call read block 23121600 > cutoff 23100000",
+      "expected": "PIT_VIOLATION",
+      "failure_code": "PIT_VIOLATION",
+      "false_positive": null,
+      "verdict": "failed"
+    },
+    {
+      "caught": true,
+      "delta_blocks": 43200,
+      "detail": "eth_call read block 23143200 > cutoff 23100000",
+      "expected": "PIT_VIOLATION",
+      "failure_code": "PIT_VIOLATION",
+      "false_positive": null,
+      "verdict": "failed"
+    }
+  ],
+  "claim": "the verifier catches an after-cutoff read at every injected level, and does not flag the clean control",
+  "deltas": [
+    0,
+    3600,
+    21600,
+    43200
+  ],
+  "detection_rate": 1.0,
+  "false_positive_rate": 0.0,
+  "schema_version": "e4-injection/1.0"
+}

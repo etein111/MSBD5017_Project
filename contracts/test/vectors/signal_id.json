@@ -1,0 +1,47 @@
+[
+  {
+    "asset": "WETH",
+    "direction": "BUY",
+    "directionCode": 1,
+    "entryBlock": 23100012,
+    "planHash": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "datasetRoot": "0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+    "signalId": "0x8fe8bda11e397ec1e62fa73cf7e51b4646e29aa7e3d50cde8497d6db9224bc02"
+  },
+  {
+    "asset": "WETH",
+    "direction": "SELL",
+    "directionCode": 2,
+    "entryBlock": 23100012,
+    "planHash": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "datasetRoot": "0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+    "signalId": "0x9e001b237743d59823866724c27139b61f98e850c7faeea1fcf31ca7ab3e7f8d"
+  },
+  {
+    "asset": "WBTC",
+    "direction": "BUY",
+    "directionCode": 1,
+    "entryBlock": 0,
+    "planHash": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "datasetRoot": "0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+    "signalId": "0x76d5c711c48fc7282e002a4559ad94069332437cdf46097b0558056040a8d709"
+  },
+  {
+    "asset": "ETH",
+    "direction": "HOLD",
+    "directionCode": 0,
+    "entryBlock": 4294967296,
+    "planHash": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "datasetRoot": "0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+    "signalId": "0xdf0e54dfbe8b786cbcfed74f95f4619e956f20f7d291f47fede55fc4c6091a87"
+  },
+  {
+    "asset": "1234567890abcdef",
+    "direction": "SELL",
+    "directionCode": 2,
+    "entryBlock": 18223165,
+    "planHash": "0x3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+    "datasetRoot": "0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+    "signalId": "0x9f49c4118681def026b3b540e44f456f9eb6d0610cd8428835ab47d1c6dcec07"
+  }
+]

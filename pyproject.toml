@@ -11,13 +11,18 @@ dependencies = [
     "pydantic>=2.7,<3",
     "rfc8785>=0.1.4,<1",
     "pycryptodome>=3.20,<4",
+    # Track C: the verifier decodes SignalCommitted logs and builds commitSignal
+    # calldata with the same ABI library web3.py uses, rather than hand-rolling an
+    # encoder (see verifier/commitment.py).
+    "eth-abi>=5,<7",
+    # Track C: the verifier's JSON-RPC client (verifier/chain.py).
+    "httpx>=0.27,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8,<9",
     "ruff>=0.6,<1",
-    "httpx>=0.27,<1",
 ]
 
 [tool.setuptools.packages.find]
