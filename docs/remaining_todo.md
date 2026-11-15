@@ -30,7 +30,7 @@
 |---|---|---|---|
 | 1 | 把 `ychuan/i1-orchestrator` 合入 main | ⬜ | 需一位队友 review；含 I1 编排器 + `agent/llm/` + 33 个测试 + R5 草稿 |
 | 2 | 用 **rule 源**跑通一版 I1 真实回放（CPU，无 GPU） | ⬜ | 需 B9 回放目录与 B3 数据集路径；输出 `runs/replay/<config>/*.json` |
-| 3 | 用 **LLM 源**跑一版 I1（vLLM + guided JSON），带打点 | ⬜ | `scripts/i1_gpu.slurm` 一条命令；产出 `runs/i1-gpu-demo/<run_id>/{trace.jsonl,steps/*.json}` |
+| 3 | 用 **LLM 源**跑一版 I1（vLLM + guided JSON），带打点 | ✅ 已完成 | 作业 782414：真实 IS 数据 + Qwen2.5-7B，1 个信号，`verdict=complete`；打点在 `runs/i1-gpu-demo/` |
 | 4 | 把 I1 产物交给 I2（张沛） | ⬜ | 第 2/3 项完成后立即交接 |
 | 5 | R5 填数字（`«TBD»` 单元格） | ⬜ | 等 I2/I3 结果 |
 | 6 | A8 表达力测量 | ⬜（可砍） | 3 周裁剪项，有余量再做 |

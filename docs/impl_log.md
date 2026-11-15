@@ -942,13 +942,26 @@ sbatch scripts/i1_gpu.slurm
 
 **验证的诚实边界：** 回放不发交易，所以 settlement 链是 `recorded-settlement`（单块合成头）；数据链默认用同一批 envelope 构建的 `RecordedChain`，报告会写 `same_capture=true`。传 `--data-rpc/--independent-rpc` 可换成两个真实 RPC 端点。
 
-### 真实数据证据（2026-11-15）
+### 真实数据 + 真实模型（2026-11-15，SuperPOD 作业 782414）
 
-在集群上跑通：从 B7 公开 release 下载并校验 IS 数据集（54,864 文件，`dataset_root` 0x154d… 与文档一致），
-切出 cutoff #0（18,259,265）的回放点——**选中 2,894 个 envelope，与 B9 完全一致**——然后跑 rule 源全链路：
+从 B7 公开 release 下载并校验 IS 数据集（54,864 文件，`dataset_root` 0x154d… 与文档一致），
+切出 cutoff #0（18,259,265）的回放点——**2,894 个 envelope，与 B9 完全一致**——然后在单张 H800 上跑真实模型：
 
-- dataset `weth-wbtc-is-v1-c18259265`，362 快照 / 19,121 swaps / 1,341 流动性事件
-- 计划 → 执行 → 记录 → 11 参数 → L0–L3 验证：**`verdict=complete`**
+| 项 | 值 |
+|---|---|
+| dataset | `weth-wbtc-is-v1-c18259265`（362 快照 / 19,121 swaps / 1,341 流动性事件） |
+| cutoff / entry / horizon | 18,259,265 / 18,259,365 / 7,200 |
+| table | 74 samples，`table_hash` 0xf7fc… |
+| prompt | `planner-prompt/1.1`，guided JSON |
+| model | `qwen2.5-7b-instruct`，**7.854 s** |
+| choice | `trend_follow` / BUY / θ=0.01；"Bullish as 12h price momentum is positive." |
+| plan_hash / signal_id | 0x50addcaa… / 0x87021dc0… |
+| result | OK / BUY / confidence 0.0153（f1=0.025317） |
+| commit | 11 参数 + 484 B calldata；承诺块 18,259,365，trialIndex 1 |
+| verification | **complete**（L0 12 / L1 5,792 / L2 7 / L3 9 项检查） |
+
+rule 源在同一数据集上也得到 `complete`（先在本地 CPU 验证）。17 步打点见
+`runs/i1-gpu-demo/<run_id>/steps/`；`trace.jsonl` 是同一份流。
 
 这一步暴露并修复了上面的「文件摘要两种约定」。
 
