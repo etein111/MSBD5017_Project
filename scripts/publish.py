@@ -36,6 +36,10 @@ def main() -> int:
     except (IntegrityError, ValueError) as exc:
         print(f"verification failed: {exc}", file=sys.stderr)
         return 1
+    except OSError as exc:
+        # Network faults (dropped TLS records, timeouts) are not integrity failures.
+        print(f"download failed, nothing was verified; retry: {exc}", file=sys.stderr)
+        return 2
     return 0
 
 

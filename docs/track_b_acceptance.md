@@ -59,15 +59,20 @@
 
 `data/publish.py` 生成确定性的 `.tar.gz`（成员排序、时间戳归零），同一数据集重复打包字节一致。
 `python -m scripts.publish verify <URI> --root <root>` 只凭 URI 下载、解包、逐个重算 envelope 哈希、核对成员列表与 manifest 一致，
-再重算 `dataset_root`。
+再重算 `dataset_root`。下载中断时返回码为 2，与校验失败（返回码 1）区分。
 
-| 归档 | 大小 | 归档 SHA-256 | 本地 URI 校验 |
-|---|---:|---|---|
-| `runs/b7/weth-wbtc-is-v1.tar.gz` | 78 MB | `0x967f79b9…a2e7db7` | 通过 |
-| `runs/b7/weth-wbtc-oos-v1.tar.gz` | 87 MB | `0x054b7273…c0a608fab` | 通过 |
+项目仓库是私有的，因此数据单独发布在公开仓库
+[`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data) 的 Release
+[`data-v1`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1)。manifest 的 `storage` 写的就是下面的公开链接，
+`storage` 不进 root，所以 root 与 B3 一致。
 
-**还差一步：** 上传到公开位置（GitHub Release、Hugging Face 或 IPFS），用公开 URI 重新 `package --storage <URI>` 后上传，
-再请第三方跑一次 `verify`。存放位置需要组里定。
+| 数据集 | 公开 URI | 大小 | 归档 SHA-256 |
+|---|---|---:|---|
+| IS | `https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz` | 78 MB | `0x072597b30c26d61b82d39b5164bb2ceee3b2499c1168d0510697f93d7e12bb72` |
+| OOS | `https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-oos-v1.tar.gz` | 87 MB | `0x06dc9ff27118a5862cfd9566b275291edc79f74ad02a5a89cebd4e6679372f13` |
+
+2026-11-15 在本机未登录状态下从两个公开 URI 下载并校验，均通过，root 与 B3 一致。
+剩下的验收动作是请组里另一位同学在自己的机器上跑一次 `verify`。
 
 ## B9 回放数据集
 
@@ -105,5 +110,4 @@ MA 交叉（3600 块与 7200 块 `spot_price` 均线）、net-flow 动量（`net
 ## 仍需外部确认或外部依赖
 
 1. 正式 `query_version` 是否沿用 `queries/b1-raw/1`（Track C）。
-2. B7 公开存放位置。
-3. I3 实盘依赖 Sepolia `SignalLedger`（Track C）。
+2. I3 实盘依赖 Sepolia `SignalLedger`（Track C）。

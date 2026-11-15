@@ -20,7 +20,7 @@
 | **B4 时间点校验** | [PIT 校验器](../data/pit.py) | ✅ 主网路径已验证；Sepolia 承诺路径等合约部署后联调。 |
 | **B5 双 RPC 抽查** | [比较](../data/crosscheck.py)、[入口](../scripts/crosscheck.py) | ✅ 50 条样本（每窗口 25）与 Alchemy 逐字节一致。 |
 | **B6 解码与质量检查** | [解码器](../data/quality.py)、[全量报告](../scripts/quality_report.py) | ✅ 两窗口两资产全部断言通过。 |
-| **B7 数据发布** | [打包与校验](../data/publish.py)、[入口](../scripts/publish.py) | 🟡 确定性归档已生成，本地按 URI 校验通过；**待选公开存放位置并上传**。 |
+| **B7 数据发布** | [打包与校验](../data/publish.py)、[入口](../scripts/publish.py) | ✅ 已发布到公开仓库 [`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1)，从公开 URI 下载校验通过。待组员独立复核一次。 |
 | **B8 数据字典** | [数据字典](data_dictionary.md) | ✅ 已补充正式数据的质量结论。 |
 | **B9 回放数据集** | [切分](../data/replay.py)、[入口](../scripts/build_replay.py) | ✅ IS/OOS 各 26 个 cutoff，每配置合计 104 信号，每个 cutoff 一份独立 manifest。 |
 | **B10 基线** | [基线](../agent/baselines/__init__.py)、[回放运行](../scripts/run_baselines.py) | ✅ 五个固定基线在 IS/OOS 上跑通；IS 选参的规则组合基线留给 I2。 |
@@ -39,8 +39,9 @@
 ETH_RPC_URL_2=... .venv/bin/python -m scripts.crosscheck runs/b1/is.sqlite runs/b1/oos.sqlite \
   --provider alchemy --log-page 10
 # 发布与第三方校验
-.venv/bin/python -m scripts.publish package runs/b1/is-dataset-v1 runs/b7/weth-wbtc-is-v1.tar.gz --storage <公开 URI>
-.venv/bin/python -m scripts.publish verify <公开 URI> --root <dataset_root>
+.venv/bin/python -m scripts.publish package runs/b1/is-dataset-v1 runs/b7/weth-wbtc-is-v1.tar.gz --storage https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz
+.venv/bin/python -m scripts.publish verify https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz \
+  --root 0x154d1344015a45be25d96686cffa78520c0620fb52730c147eb75b28a982857e
 # 回放切分与基线
 .venv/bin/python -m scripts.build_replay is runs/b1/is.sqlite runs/b1/is-dataset-v1 runs/b9/is
 .venv/bin/python -m scripts.run_baselines runs/b1/is.sqlite runs/b9/is
@@ -60,6 +61,5 @@ OOS 把以上的 `is` 换成 `oos`。
 
 1. **哈希与跨 RPC 规范**：正式清单使用 `envelope_hash` 写入 `files[].sha256`、冻结的 `dataset_root` 公式和 `queries/b1-raw/1`。
    `DataEnvelope` 字段与 `dataset_root` 公式由本分支实现确认，可以从叶川的阻塞项里划掉。
-2. **B7 存放位置**：GitHub Release、Hugging Face 数据集或 IPFS 三选一。两个归档合计约 165 MB。
-3. **回放调度**：每 25,200 块一个 cutoff、入场延迟 100 块、horizon 7,200 块。若 I2 需要别的节奏，改 `data/replay.py` 的常量并重新生成。
-4. **B4 / I3**：真实 Sepolia 事件适配需和 Track C 联调。
+2. **回放调度**：每 25,200 块一个 cutoff、入场延迟 100 块、horizon 7,200 块。若 I2 需要别的节奏，改 `data/replay.py` 的常量并重新生成。
+3. **B4 / I3**：真实 Sepolia 事件适配需和 Track C 联调。
