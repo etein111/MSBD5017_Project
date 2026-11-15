@@ -26,7 +26,7 @@
 **测试：482 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
 
-**新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码）。集群 `m5017` 环境需重新 `pip install -e ".[dev]"` 后再跑 preflight。
+**新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码），已在 `pyproject.toml` 声明。个人部署环境（如 SuperPOD 的 `m5017`）需自行安装——这是环境配置，不属于项目范围。
 
 ---
 

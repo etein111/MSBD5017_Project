@@ -64,10 +64,12 @@
 |---|---|---|---|---|
 | 1 | Sepolia 没有私钥与测试币 | I3、真实锚定与强时序 claim（回放可用模拟承诺，但只有实盘能支撑 `commit ≤ entry`） | 张沛 | 按 `docs/sepolia_deployment.md` 两条命令；领水龙头 ETH |
 | 2 | 本地装不了 Foundry | C2 的 `forge test` | 张沛 | 换一台能访问 GitHub 的机器跑 `forge test -vv` |
-| 3 | 集群 `m5017` 没有 `eth-abi` | preflight / 全量测试在集群上跑 | 任意人 | 在集群 `pip install -e ".[dev]"`（C 线新依赖） |
-| 4 | ~~I1 分支未合入~~ | — | — | ✅ 已合入（PR #2 → `c7ff78a`）；`verifier/levels.py` 请张沛合并后复核 |
-| 5 | 回填数据位置未交接 | 叶川的第 2 项 | 张歆洁 | 给出 B9 目录 + B3 数据集路径 |
-| 6 | GPU 预算（19200 GPU·min） | LLM 源回放 | 叶川 | 跑前 `scripts/preflight.py --slurm`；先小样本 |
+| 3 | ~~I1 分支未合入~~ | — | — | ✅ 已合入（PR #2 → `c7ff78a`）；`verifier/levels.py` 请张沛合并后复核 |
+| 4 | 回填数据位置未交接 | 叶川的第 2 项 | 张歆洁 | 给出 B9 目录 + B3 数据集路径 |
+| 5 | GPU 预算（19200 GPU·min） | LLM 源回放 | 叶川 | 跑前 `scripts/preflight.py --slurm`；先小样本 |
+
+> 部署环境（例如个人把代码放到自己的集群、环境里缺某个依赖）属于各人的运维选择，不计入项目阻塞项。
+
 
 ## 4. 跨线确认清单（勾掉即销项）
 
