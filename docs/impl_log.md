@@ -23,7 +23,7 @@
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
 | **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
-**测试：473 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +26、模型客户端 +7；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：479 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +5；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
 
 **新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码）。集群 `m5017` 环境需重新 `pip install -e ".[dev]"` 后再跑 preflight。
@@ -248,6 +248,7 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 | `tests/test_profiles.py` | 22 | 四个 profile 的旋钮与 `reuse` 不变量；B/C `artifact_hashes` 相等（复用）；C 锚定 B 的产物；A 无 plan/record；L 越界被记录、strict 层拒绝同查询；四条线同表；guided schema 与导出文件一致 |
 | `tests/test_orchestrator.py` | 26 | 请求绑定（同表同 cutoff）；`RuleSource` 与 `LLMSource` 同一执行器；`RecordingSubmitter` 的承诺高度与 trialIndex；bundle 摘要校验与篡改检出；run 目录可被 `load_run_dir` 消费；**编排器产物过真验证器得到 `complete`** |
 | `tests/test_llm_client.py` | 7 | `guided_json` 请求字段、无请求级 backend、`temperature=0`；4xx 不重试、5xx 重试；畸形载荷报 `ModelError` |
+| `tests/test_i1_gpu_demo.py` | 5 | trace 只记录边界且载荷可 JSON 序列化；recorded chain 能回答每个 envelope；settlement 头与承诺时间一致；一次完整 `run_one` 落盘 14 步并通过验证器 |
 
 这些用例同时是**给 Track B/C 的接口约定**：如果 B 想改 envelope 字段、C 想改 signal 字段，`test_canon.py` / `test_signal.py` 会立刻红。
 
@@ -863,6 +864,8 @@ journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `stri
 | `agent/llm/client.py` | `VLLMCaller`（`ModelCaller` 的生产实现）+ `build_body`（F4 请求形状的唯一出处） |
 | `scripts/i1_run.py` | 从 B9 回放窗口逐 (cutoff, asset) 跑完整管线：重建 envelope → 解码 → 建表 → 产信号 → 记录承诺 → 写 run 目录；可选 `--verify`（C7 式实时 RPC） |
 | `scripts/i1_demo.py` | 一条命令的离线演示：合成数据集 → A/B/C 三种配置 → 写 run 目录 → C 交真验证器 → 打印 verdict |
+| `scripts/i1_gpu_demo.py` | 真实数据 + 真模型的**打点演示**：15 步中间产物全部落盘（`steps/*.json` + `trace.jsonl`）并逐条回显 |
+| `scripts/i1_gpu.slurm` | 单卡作业：preflight → vLLM（`retool`）→ 真实管线（`m5017`） |
 
 ### 管线
 
@@ -904,6 +907,38 @@ python -m eval.replay --runs runs/i1-demo --out runs/i1-demo/eval --synthetic
 ```
 
 第一条不需要 GPU / 私钥 / 网络，会在 `runs/i1-demo/` 写出 A/B/C 三份 run record、C 的 commit 与 bundle，并用 C 线真验证器打印 `verdict=complete`。第二条把这三份记录喂给 I2 的评估，验证 I1→I2 的格式契约。两者产出都是**合成数据**，脚本会自己打印警告。
+
+### 真实 GPU 演示（打点）
+
+`produce_signal` / `run_signal` 接受可选的 `trace(step, payload)` 回调；回调不改变任何决策，只把边界上的 JSON-ready 载荷交出去。演示脚本用它把整条链路写成 15 个文件：
+
+| # | 步骤 | 载荷 |
+|---|---|---|
+| 01 | `dataset` | dataset_id / root / cutoff / entry / horizon / 文件数 |
+| 02 | `envelopes` | 原始 RPC 答案（方法、块高、参数、响应大小与预览） |
+| 03 | `decoded` | snapshots / swaps / borrow_rates / 流动性变化 |
+| 04 | `table` | 15 列最新值与单位、`table_hash`、完整 payload |
+| 05 | `prompt` | **喂给模型的原始 messages + guided schema** |
+| 06 | `model_response` | 原始补全内容 + 延迟 |
+| 07 | `plan` | `PlanChoice` + 物化后的 `SignalPlan` + `plan_hash` |
+| 08 | `result` | `ExecutionResult`（status/direction/confidence/evidence） |
+| 09 | `record` | `SignalRecord`（`signal_id` 与它绑定的哈希） |
+| 10 | `commit` | 11 个 `commitSignal` 参数 + calldata |
+| 11 | `submission` | 记录下来的承诺高度、trialIndex、tx hash |
+| 12 | `bundle` | 写给第三方的文件与字节数 |
+| 13 | `verification` | L0–L3 逐项检查、verdict、notes |
+| 14 | `run_record_final` | 承诺与验证后的最终记录 |
+| 15 | `artifacts` | 所有产物路径与大小 |
+
+```bash
+# 在 SuperPOD 上（单卡）
+sbatch scripts/i1_gpu.slurm
+# 覆盖数据路径：I1_DATABASE=... I1_REPLAY=... I1_CAS=... sbatch scripts/i1_gpu.slurm
+```
+
+产物在 `/scratch/.../runs/i1-gpu-demo/<run_id>/`：`trace.jsonl`、`steps/*.json`，以及标准 run 目录（records / commits / bundles）。
+
+**验证的诚实边界：** 回放不发交易，所以 settlement 链是 `recorded-settlement`（单块合成头）；数据链默认用同一批 envelope 构建的 `RecordedChain`，报告会写 `same_capture=true`。传 `--data-rpc/--independent-rpc` 可换成两个真实 RPC 端点。
 
 ### 验收证据
 

@@ -95,6 +95,17 @@ class OrchestratorError(ValueError):
     """The request is internally inconsistent — a config error, not a bad signal."""
 
 
+#: Called as ``trace(step, payload)`` at each pipeline boundary. The payload is
+#: JSON-ready (``mode="json"`` dumps, no Decimals); a tracer may print it, write
+#: one file per step, or ignore it. Tracing never changes a decision.
+Trace = Callable[[str, Mapping[str, Any]], None]
+
+
+def _emit(trace: Trace | None, step: str, payload: Mapping[str, Any]) -> None:
+    if trace is not None:
+        trace(step, payload)
+
+
 # ------------------------------------------------------------------- planning
 
 
@@ -365,14 +376,50 @@ class SignalRun:
 # ------------------------------------------------------------------ producing
 
 
-def produce_signal(request: SignalRequest, source: PlanSource) -> SignalRun:
+def produce_signal(
+    request: SignalRequest, source: PlanSource, *, trace: Trace | None = None
+) -> SignalRun:
     """Plan -> execute -> record -> chain commit -> run record. Touches no I/O."""
+    _emit(
+        trace,
+        "request",
+        {
+            "run_id": request.run_id,
+            "config": request.config,
+            "window": request.window,
+            "asset": request.table.asset,
+            "dataset_id": request.manifest.dataset_id,
+            "dataset_root": request.manifest.dataset_root,
+            "cutoff_block": request.manifest.cutoff_block,
+            "cutoff_block_hash": request.manifest.cutoff_block_hash,
+            "entry_block": request.entry_block,
+            "horizon_blocks": request.horizon_blocks,
+            "manifest_uri": request.manifest_uri,
+            "table_hash": request.table.table_hash(),
+        },
+    )
     planned = source.plan(
         request.table, created=request.created_at_block, horizon=request.horizon_blocks
     )
     _check_plan(planned.plan, request)
+    _emit(
+        trace,
+        "plan",
+        {
+            "source": planned.source,
+            "prompt_version": planned.prompt_version,
+            "choice": (
+                planned.choice.model_dump(mode="json")
+                if planned.choice is not None
+                else None
+            ),
+            "plan": planned.plan.model_dump(mode="json"),
+            "plan_hash": planned.plan.plan_hash(),
+        },
+    )
 
     result = planned.result or execute(planned.plan, request.table, EXECUTOR_VERSION)
+    _emit(trace, "result", result.to_dict())
     record = planned.record or build_signal_record(
         result,
         planned.plan,
@@ -385,6 +432,7 @@ def produce_signal(request: SignalRequest, source: PlanSource) -> SignalRun:
         raise OrchestratorError(
             "the source's record does not belong to the plan it returned"
         )
+    _emit(trace, "record", record.model_dump(mode="json"))
 
     commit = build_chain_commit(
         record,
@@ -392,6 +440,11 @@ def produce_signal(request: SignalRequest, source: PlanSource) -> SignalRun:
         code_hash=compute_code_hash(EXECUTOR_VERSION),
         horizon_end_block=request.horizon_end_block,
         manifest_uri=request.manifest_uri,
+    )
+    _emit(
+        trace,
+        "commit",
+        {**commit.to_dict(), "calldata": "0x" + commit.calldata().hex()},
     )
     outcome = RunRecord(
         run_id=request.run_id,
@@ -407,6 +460,7 @@ def produce_signal(request: SignalRequest, source: PlanSource) -> SignalRun:
         signal_id=record.signal_id,
         cutoff_timestamp=request.cutoff_timestamp,
     )
+    _emit(trace, "run_record", outcome.to_dict())
     return SignalRun(
         request=request,
         planned=planned,
@@ -459,13 +513,17 @@ def run_signal(
     *,
     submitter: LedgerSubmitter | None = None,
     verifier: Callable[[SignalRun], tuple[str, str]] | None = None,
+    trace: Trace | None = None,
 ) -> SignalRun:
     """Produce, then optionally submit and verify. Both are injected."""
-    run = produce_signal(request, source)
+    run = produce_signal(request, source, trace=trace)
     if submitter is not None:
-        run = run.with_receipt(submitter.submit(run.commit))
+        receipt = submitter.submit(run.commit)
+        _emit(trace, "submission", dict(receipt))
+        run = run.with_receipt(receipt)
     if verifier is not None:
         verdict, code = verifier(run)
+        _emit(trace, "verdict", {"verdict": verdict, "failure_code": code})
         run = run.with_verdict(verdict, code)
     return run
 
@@ -685,6 +743,7 @@ __all__ = [
     "RunRecord",
     "SignalRequest",
     "SignalRun",
+    "Trace",
     "attach_table",
     "produce_signal",
     "record_free_text",

@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import sys
 from collections.abc import Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass
@@ -37,10 +38,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from agent.executor import compute_code_hash
-from agent.llm import VLLMCaller
-from agent.metrics.table import MetricsTable, build_table
-from agent.orchestrator import (
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from agent.executor import compute_code_hash  # noqa: E402
+from agent.llm import VLLMCaller  # noqa: E402
+from agent.metrics.table import MetricsTable, build_table  # noqa: E402
+from agent.orchestrator import (  # noqa: E402
     TABLE_PATH,
     LLMSource,
     OrchestratorError,
@@ -52,10 +56,11 @@ from agent.orchestrator import (
     run_signal,
     write_run_directory,
 )
-from agent.profiles import PROFILES, RunnerDeps
-from data.quality import decode_inputs
-from data.replay import read_config, select
-from schemas.manifest import DatasetManifest
+from agent.profiles import PROFILES, RunnerDeps  # noqa: E402
+from data.quality import DecodedInputs, decode_inputs  # noqa: E402
+from data.replay import read_config, select  # noqa: E402
+from schemas.envelope import DataEnvelope  # noqa: E402
+from schemas.manifest import DatasetManifest  # noqa: E402
 
 ASSETS = ("WETH", "WBTC")
 
@@ -72,6 +77,9 @@ class Item:
     envelope_bytes: dict[str, bytes]
     stamp: str
     forward: Decimal
+    #: The raw input and its decode, kept for tracing. Not used by the request.
+    envelopes: tuple[DataEnvelope, ...] = ()
+    decoded: DecodedInputs | None = None
 
     @property
     def cutoff(self) -> int:
@@ -136,6 +144,8 @@ def items(
                     envelope_bytes=envelope_bytes,
                     stamp=stamp,
                     forward=forward,
+                    envelopes=tuple(envelopes),
+                    decoded=decoded,
                 )
 
 
