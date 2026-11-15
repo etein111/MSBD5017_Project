@@ -68,7 +68,7 @@ def test_baselines_use_execute_and_respect_the_cutoff(window, tmp_path):
     database, parent = window
     out = tmp_path / "replay"
     build_replay.build("is", database, parent, out)
-    report = run_baselines.run(database, out)
+    report = run_baselines.run(database, out, frozen=tmp_path / "none.json")
     assert set(report["summary"]) == set(BASELINES)
     assert all(s["signals"] == 3 * 2 for s in report["summary"].values())
     assert report["summary"]["always_long"]["directions"] == {"BUY": 6}
@@ -117,3 +117,63 @@ def test_quality_report_passes_on_a_complete_backfill(window):
     result = quality_report.report(database)
     assert result["passed"], result
     assert result["WETH"]["swaps"] > 0
+
+
+def test_rule_combo_search_space_and_selection():
+    from decimal import Decimal
+
+    from agent.baselines import rule_combo
+
+    space = rule_combo.candidates()
+    assert len(space) == 48
+    assert len({c.candidate_id for c in space}) == 48
+
+    a, b, c = space[:3]
+    trials = [
+        (a, rule_combo.score([Decimal("0.01")] * 20)),
+        (b, rule_combo.score([Decimal("0.05")] * 5 + [None] * 20)),  # too few trades
+        (c, rule_combo.score([Decimal("0.01")] * 20)),  # tie with a: earliest id wins
+    ]
+    assert rule_combo.select(trials) == min((a, c), key=lambda p: p.candidate_id)
+
+
+def test_rule_combo_fade_mirrors_follow():
+    from agent.baselines import rule_combo
+
+    created = BlockRef(chain_id=1, block_number=123, block_hash="0x" + "ab" * 32)
+    follow = rule_combo.RuleParams("price_momentum", 3600, "0.01", "1", "follow")
+    fade = rule_combo.RuleParams("price_momentum", 3600, "0.01", "1", "fade")
+    buy_follow, sell_follow = rule_combo.plans(follow, "WETH", created, 7200)
+    buy_fade, sell_fade = rule_combo.plans(fade, "WETH", created, 7200)
+    assert buy_follow.rule.conditions[0] == sell_fade.rule.conditions[0]
+    assert sell_follow.rule.conditions[0] == buy_fade.rule.conditions[0]
+    assert buy_follow.rule.conditions[1].rhs == "1"
+
+
+def test_rule_combo_is_selected_on_is_once(window, tmp_path, monkeypatch):
+    from agent.baselines import rule_combo
+    from scripts import select_rule_combo
+
+    database, parent = window
+    out = tmp_path / "replay"
+    build_replay.build("is", database, parent, out)
+    # The fake chain's regular swaps never confirm on volume, so every candidate
+    # holds; selection itself is covered by test_rule_combo_search_space_and_selection.
+    with pytest.raises(ValueError, match="no candidate"):
+        select_rule_combo.search(database, out)
+    monkeypatch.setattr(rule_combo, "select", lambda trials, min_trades: trials[0][0])
+    log = select_rule_combo.search(database, out)
+    assert all(t["trades"] == 0 for t in log["trials"])
+    assert log["trial_count"] == len(log["trials"]) == 48
+
+    frozen = tmp_path / "frozen.json"
+    frozen.write_text(json.dumps({"search_version": rule_combo.SEARCH_VERSION,
+                                  "selected": rule_combo.candidates()[0].to_dict()}))
+    report = run_baselines.run(database, out, frozen=frozen)
+    assert report["summary"]["rule_combo"]["signals"] == 6
+    assert report["rule_combo"]["candidate_id"] == rule_combo.candidates()[0].candidate_id
+
+    points = json.loads((out / "points.json").read_text())
+    (out / "points.json").write_text(json.dumps({**points, "window": "oos"}))
+    with pytest.raises(ValueError, match="IS only"):
+        select_rule_combo.search(database, out)

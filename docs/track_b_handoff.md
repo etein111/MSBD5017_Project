@@ -27,14 +27,13 @@
 | **B7 数据发布** | [打包与校验](../data/publish.py)、[入口](../scripts/publish.py) | 已发布到公开 Release，在本机未登录状态下从公开链接下载校验通过。 |
 | **B8 数据字典** | [数据字典](data_dictionary.md) | 已补充正式数据的质量结论。 |
 | **B9 回放数据集** | [切分](../data/replay.py)、[入口](../scripts/build_replay.py) | IS、OOS 各 26 个 cutoff，每配置合计 104 个信号，每个 cutoff 一份独立 manifest。 |
-| **B10 基线** | [基线](../agent/baselines/__init__.py)、[回放运行](../scripts/run_baselines.py) | 五个固定基线走同一个 `execute()`，IS 和 OOS 都有结果。 |
+| **B10 基线** | [基线](../agent/baselines/__init__.py)、[回放运行](../scripts/run_baselines.py) | 计划 §D.3 的六个基线全部完成，都走同一个 `execute()`。规则组合基线在 IS 上 48 选 1 后冻结，OOS 只运行冻结参数。 |
 
 ### 2.2 未完成
 
 | 任务 | 现状 | 下一步 | 依赖 |
 |---|---|---|---|
 | **B7 第三方复核** | 我自己从公开链接校验过 | 请一位组员在自己的机器上跑一次 `scripts.publish verify`（命令见第 3 节） | 组员 |
-| **B10 规则组合基线** | 计划 §D.3 的第六个基线还没做 | 在 IS 上选参数，记录选择过程和 trial 数，OOS 不再调 | 和 I2 一起做 |
 | **I3 短前瞻实验** | [`scripts/live_daily.py`](../scripts/live_daily.py) 和测试已就绪 | 部署后接链上承诺，每日运行两周，目标 ≥ 24 个信号 | Track C 的 Sepolia `SignalLedger` |
 | **R2 相关工作** | 未开始 | 不要把 preprint 写成已发表 | 无，现在就能写 |
 | **R3 信任模型与系统设计** | 未开始 | 和张沛的 R1 合成"方法"一章 | 可以先起草 |
@@ -60,9 +59,10 @@ ETH_RPC_URL_2=... .venv/bin/python -m scripts.crosscheck runs/b1/is.sqlite runs/
 .venv/bin/python -m scripts.publish verify \
   https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz \
   --root 0x154d1344015a45be25d96686cffa78520c0620fb52730c147eb75b28a982857e
-# B9 回放切分，B10 基线
+# B9 回放切分，B10 基线（规则组合只在 IS 上选一次，已冻结在 agent/baselines/rule_combo_v1.json）
 .venv/bin/python -m scripts.build_replay is runs/b1/is.sqlite runs/b1/is-dataset-v1 runs/b9/is
 .venv/bin/python -m scripts.run_baselines runs/b1/is.sqlite runs/b9/is
+# .venv/bin/python -m scripts.select_rule_combo runs/b1/is.sqlite runs/b9/is  # 已跑过，勿重跑
 ```
 
 ## 4. 做的时候遇到的问题
@@ -97,6 +97,7 @@ ETH_RPC_URL_2=... .venv/bin/python -m scripts.crosscheck runs/b1/is.sqlite runs/
 
 - **`outcomes.json` 里的前瞻价格不能进任何决策数据**。`run_baselines.py` 是先生成记录、最后才接收益；I2 也要照这个顺序。
 - 回放模式的承诺一定晚于信号，所以"承诺先于结果"的强结论只能来自 I3 实盘，报告里要分开写。
+- **不要重新选规则组合基线的参数**。`rule_combo_v1.json` 是 IS 上一次性选出来的，看过 OOS 后再改搜索空间或重选就是数据窥探。真要改，换 `SEARCH_VERSION` 并在报告里写明 trial 总数。
 - 基线收益是没扣手续费的纸面毛收益，每窗口只有约 52 个样本，置信区间很宽，不能当显著结论用。
 
 ### 5.4 运行

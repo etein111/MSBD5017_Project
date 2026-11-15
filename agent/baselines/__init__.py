@@ -10,9 +10,9 @@ first; if it does not trigger, the SELL plan is; if neither does, the BUY
 plan's HOLD result stands. The returned plan is the one whose result is
 returned, so ``build_signal_record`` binds the record to the plan that decided.
 
-Not implemented here: the "rule-based" baseline whose parameters are selected on
-IS. It needs a recorded selection procedure and trial count, and belongs with
-the I2 evaluation rather than with a fixed constructor.
+Rule-based baseline: see ``rule_combo``. Its parameters are selected on IS by
+``scripts/select_rule_combo.py``, recorded with the full trial list, and frozen
+before it runs on OOS.
 """
 
 from __future__ import annotations
@@ -131,9 +131,17 @@ def decide(
     """Run baseline ``name`` at ``created`` through ``execute``."""
     if created.block_number != table.as_of_block:
         raise ValueError("baseline cutoff must equal the table cutoff")
-    plans = BASELINES[name](table.asset, created, horizon)
+    return decide_plans(name, BASELINES[name](table.asset, created, horizon), table, version)
+
+
+def decide_plans(
+    name: str, plans: list[SignalPlan], table: MetricsTable, version: str
+) -> BaselineDecision:
+    """Evaluate one-sided plans in order; the first that acts (or fails) decides."""
     first = None
     for plan in plans:
+        if plan.created_at_block.block_number != table.as_of_block:
+            raise ValueError("baseline cutoff must equal the table cutoff")
         result = execute(plan, table, version)
         if first is None:
             first = BaselineDecision(name, plan, result)
@@ -142,4 +150,4 @@ def decide(
     return first
 
 
-__all__ = ["BASELINES", "BASELINES_VERSION", "BaselineDecision", "decide"]
+__all__ = ["BASELINES", "BASELINES_VERSION", "BaselineDecision", "decide", "decide_plans"]
