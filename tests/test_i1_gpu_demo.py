@@ -230,3 +230,71 @@ def test_run_one_b_arm_is_unanchored(scenario, tmp_path) -> None:
     assert run.run_record.commit_timestamp is None
     assert run.run_record.verdict == ""
     assert run.run_record.trial_index == 1  # the decision still counts as a trial
+
+
+def test_load_parent_ignores_non_envelope_files(scenario, tmp_path) -> None:
+    from scripts.i1_replay_from_dataset import load_parent
+
+    manifest, table, files = _manifest_table_files(scenario)
+    dataset = tmp_path / "dataset"
+    for path, raw in files.items():
+        target = dataset / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+    (dataset / "manifest.json").write_text(
+        json.dumps(manifest.model_dump(mode="json"), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+    parent, records = load_parent(dataset)
+    assert parent.dataset_root == manifest.dataset_root
+    assert len(records) == sum(
+        1 for entry in manifest.files if entry.path.startswith("envelopes/")
+    )
+    assert all(record.path.startswith("envelopes/") for record in records)
+
+
+def test_verify_run_requires_both_rpc_endpoints(scenario, tmp_path) -> None:
+    from agent.orchestrator import OrchestratorError
+    from scripts.i1_gpu_demo import verify_run
+
+    manifest, table, files = _manifest_table_files(scenario)
+    envelopes = _envelopes(scenario)
+    item = Item(
+        point={
+            "dataset_id": manifest.dataset_id,
+            "cutoff_block": manifest.cutoff_block,
+            "entry_block": scenario.commitment.entry_block,
+            "horizon_end_block": scenario.commitment.horizon_end_block,
+        },
+        asset=manifest.assets[0],
+        manifest=manifest,
+        table=table,
+        table_bytes=files[TABLE_PATH],
+        envelope_bytes={k: v for k, v in files.items() if k != TABLE_PATH},
+        stamp="2026-10-01T00:00:00Z",
+        forward=None,
+        envelopes=envelopes,
+    )
+    run, _ = run_one(
+        item,
+        out=tmp_path / "runs",
+        config="C",
+        window="IS",
+        source_name="rule",
+        model_url=None,
+        model=None,
+        manifest_uri="demo://x",
+        data_rpc=None,
+        independent_rpc=None,
+        echo=False,
+    )
+    with pytest.raises(OrchestratorError, match="both"):
+        verify_run(
+            run,
+            tmp_path / "bundle",
+            envelopes=envelopes,
+            cutoff_timestamp=0,
+            data_rpc="http://a",
+            independent_rpc=None,
+        )

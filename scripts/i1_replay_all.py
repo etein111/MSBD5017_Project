@@ -46,6 +46,7 @@ from scripts.i1_gpu_demo import run_one  # noqa: E402
 from scripts.i1_replay_from_dataset import (  # noqa: E402
     EXPECTED_ENVELOPES,
     build_item,
+    check_window,
     forward_return,
     load_parent,
 )
@@ -127,25 +128,40 @@ def reuse_main(args) -> int:
     print(f"reusing {len(records)} B records from {b_root}", flush=True)
     args.out.mkdir(parents=True, exist_ok=True)
 
-    rows = []
+    rows: list[dict] = []
+    errors = 0
     started = time.perf_counter()
     for record in records:
-        item, source = item_from_b(b_root, record)
-        run, root = run_one(
-            item,
-            out=args.out,
-            config="C",
-            window=record["window"],
-            source_name="reuse",
-            model_url=None,
-            model=None,
-            manifest_uri=f"{item.manifest.storage}#{item.manifest.dataset_id}:{item.asset}",
-            data_rpc=None,
-            independent_rpc=None,
-            echo=args.echo,
-            plan_source=source,
-            trial_index=record["trial_index"],
-        )
+        try:
+            item, source = item_from_b(b_root, record)
+            run, root = run_one(
+                item,
+                out=args.out,
+                config="C",
+                window=record["window"],
+                source_name="reuse",
+                model_url=None,
+                model=None,
+                manifest_uri=(
+                    f"{item.manifest.storage}#{item.manifest.dataset_id}:{item.asset}"
+                ),
+                data_rpc=None,
+                independent_rpc=None,
+                echo=args.echo,
+                plan_source=source,
+                trial_index=record["trial_index"],
+            )
+        except Exception as exc:  # noqa: BLE001 - one bad signal must not stop the batch
+            errors += 1
+            row = {
+                "b_run_id": record.get("run_id"),
+                "asset": record.get("asset"),
+                "error": f"{type(exc).__name__}: {exc}",
+                "seconds": round(time.perf_counter() - started, 1),
+            }
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+            continue
         row = {
             "run_id": run.request.run_id,
             "b_run_id": record["run_id"],
@@ -159,13 +175,15 @@ def reuse_main(args) -> int:
         rows.append(row)
         print(json.dumps(row), flush=True)
 
+    ok = [row for row in rows if "error" not in row]
     (args.out / "summary-reuse.json").write_text(
         json.dumps(
             {
                 "source": "reuse[B]",
                 "signals": len(rows),
-                "same_as_b": sum(row["same_as_b"] for row in rows),
-                "verdicts": dict(Counter(row["verdict"] for row in rows)),
+                "errors": errors,
+                "same_as_b": sum(row["same_as_b"] for row in ok),
+                "verdicts": dict(Counter(row["verdict"] for row in ok)),
                 "rows": rows,
             },
             indent=2,
@@ -178,8 +196,9 @@ def reuse_main(args) -> int:
         json.dumps(
             {
                 "signals": len(rows),
-                "same_as_b": sum(row["same_as_b"] for row in rows),
-                "verdicts": dict(Counter(row["verdict"] for row in rows)),
+                "errors": errors,
+                "same_as_b": sum(row["same_as_b"] for row in ok),
+                "verdicts": dict(Counter(row["verdict"] for row in ok)),
                 "out": str(args.out),
             },
             indent=2,
@@ -219,11 +238,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         return reuse_main(args)
     if args.dataset is None or args.window is None:
         parser.error("give --dataset and --window, or --reuse-b")
+    if args.config != "B":
+        parser.error(
+            "the producing arm is config B; config C must reuse it "
+            "(run --config B first, then --reuse-b <out>)"
+        )
+    if args.source == "llm" and args.model_url is None:
+        parser.error("--source llm requires --model-url")
 
     parent, records = load_parent(args.dataset)
+    check_window(parent, args.window)
     cutoffs = schedule(parent.start_block, parent.end_block)
-    if len(records) != len(parent.files):
-        parser.error("parent index is incomplete")
+    if not records:
+        parser.error("parent has no envelope files")
     assets = tuple(args.asset) if args.asset else ASSETS
     window = args.window.upper()
     span = cutoffs[args.start :]
@@ -251,31 +278,51 @@ def main(argv: Sequence[str] | None = None) -> int:
             warm.close()
 
     rows = []
+    errors = 0
     started = time.perf_counter()
     for index, cutoff in enumerate(span, start=args.start):
         entry = cutoff + ENTRY_DELAY
         for asset in assets:
-            forward = forward_return(records, asset, entry, entry + HORIZON_BLOCKS)
-            item = build_item(parent, records, asset=asset, cutoff=cutoff, forward=forward)
-            if len(item.envelopes) != EXPECTED_ENVELOPES:
-                print(
-                    f"WARNING: cutoff {cutoff} {asset} has {len(item.envelopes)} envelopes",
-                    file=sys.stderr,
+            try:
+                forward = forward_return(records, asset, entry, entry + HORIZON_BLOCKS)
+                item = build_item(
+                    parent, records, asset=asset, cutoff=cutoff, forward=forward
                 )
-            run, root = run_one(
-                item,
-                out=args.out,
-                config=args.config,
-                window=window,
-                source_name=args.source,
-                model_url=args.model_url,
-                model=args.model,
-                manifest_uri=f"{item.manifest.storage}#{item.manifest.dataset_id}:{asset}",
-                data_rpc=None,
-                independent_rpc=None,
-                echo=args.echo,
-                trial_counter=counter,
-            )
+                if len(item.envelopes) != EXPECTED_ENVELOPES:
+                    print(
+                        f"WARNING: cutoff {cutoff} {asset} has "
+                        f"{len(item.envelopes)} envelopes",
+                        file=sys.stderr,
+                    )
+                run, root = run_one(
+                    item,
+                    out=args.out,
+                    config=args.config,
+                    window=window,
+                    source_name=args.source,
+                    model_url=args.model_url,
+                    model=args.model,
+                    manifest_uri=(
+                        f"{item.manifest.storage}#{item.manifest.dataset_id}:{asset}"
+                    ),
+                    data_rpc=None,
+                    independent_rpc=None,
+                    echo=args.echo,
+                    trial_counter=counter,
+                )
+            except Exception as exc:  # noqa: BLE001 - one bad signal must not stop the batch
+                errors += 1
+                rows.append(
+                    {
+                        "cutoff_index": index,
+                        "cutoff_block": cutoff,
+                        "asset": asset,
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "seconds": round(time.perf_counter() - started, 1),
+                    }
+                )
+                print(json.dumps(rows[-1]), flush=True)
+                continue
             row = {
                 "cutoff_index": index,
                 "cutoff_block": cutoff,
@@ -293,6 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             rows.append(row)
             print(json.dumps(row), flush=True)
 
+    ok = [row for row in rows if "error" not in row]
     (args.out / "summary.json").write_text(
         json.dumps(
             {
@@ -300,10 +348,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "config": args.config,
                 "source": args.source,
                 "parent": parent.dataset_id,
-                "signals": len(rows),
-                "verdicts": dict(Counter(row["verdict"] for row in rows)),
-                "directions": dict(Counter(row["direction"] for row in rows)),
-                "with_forward": sum(row["forward"] is not None for row in rows),
+                "signals": len(ok),
+                "errors": errors,
+                "verdicts": dict(Counter(row["verdict"] for row in ok)),
+                "directions": dict(Counter(row["direction"] for row in ok)),
+                "with_forward": sum(row["forward"] is not None for row in ok),
                 "rows": rows,
             },
             indent=2,
@@ -315,10 +364,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         json.dumps(
             {
-                "signals": len(rows),
-                "verdicts": dict(Counter(row["verdict"] for row in rows)),
-                "directions": dict(Counter(row["direction"] for row in rows)),
-                "with_forward": sum(row["forward"] is not None for row in rows),
+                "signals": len(ok),
+                "errors": errors,
+                "verdicts": dict(Counter(row["verdict"] for row in ok)),
+                "directions": dict(Counter(row["direction"] for row in ok)),
+                "with_forward": sum(row["forward"] is not None for row in ok),
                 "seconds": round(time.perf_counter() - started, 1),
                 "out": str(args.out),
             },

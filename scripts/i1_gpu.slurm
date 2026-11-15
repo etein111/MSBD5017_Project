@@ -42,7 +42,8 @@ cd "$CODE"
 
 # ------------------------------------------------------------ CPU preflight
 conda activate m5017
-python scripts/preflight.py || { echo "FATAL: preflight failed"; exit 1; }
+python scripts/preflight.py --slurm scripts/i1_gpu.slurm \
+  || { echo "FATAL: preflight failed"; exit 1; }
 conda deactivate
 
 for path in "$DATASET" "$MODEL"; do

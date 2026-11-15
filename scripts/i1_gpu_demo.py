@@ -56,6 +56,7 @@ from agent.orchestrator import (  # noqa: E402
     TABLE_PATH,
     LLMSource,
     OrchestratorError,
+    PlanSource,
     RecordingSubmitter,
     RuleSource,
     SignalRun,
@@ -343,9 +344,13 @@ def verify_run(
         raise OrchestratorError("cannot verify a run with no recorded commit block")
     cutoff = run.commit.data_cutoff_block
     settlement, commit_timestamp = recorded_settlement(block, cutoff, cutoff_timestamp)
+    if (data_rpc is None) != (independent_rpc is None):
+        raise OrchestratorError(
+            "give both --data-rpc and --independent-rpc, or neither"
+        )
     if data_rpc:
         data = JsonRpcChain(data_rpc, chain_id=1, name="data")
-        independent = JsonRpcChain(independent_rpc or data_rpc, chain_id=1, name="independent")
+        independent = JsonRpcChain(independent_rpc, chain_id=1, name="independent")
     else:
         data = recorded_data_chain(envelopes, name="cas")
         independent = data.copy(name="cas-independent")
@@ -478,7 +483,7 @@ def run_one(
     independent_rpc: str | None,
     echo: bool,
     trial_counter: Path | None = None,
-    plan_source: Any | None = None,
+    plan_source: PlanSource | None = None,
     trial_index: int | None = None,
 ) -> tuple[SignalRun, Path]:
     run_id = f"{source_name}-{config}-{item.point['dataset_id']}-{item.asset}"

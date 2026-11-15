@@ -256,6 +256,11 @@ def _gpu_budget(slurm_path: Path | None = None) -> str:
 
     limit, source = _gpu_limit()
     used = _gpu_used()
+    if used is None:
+        raise SkipCheck(
+            "cannot read GPU usage (sacct unavailable or permission denied) — "
+            "check the cumulative grant by hand"
+        )
 
     remaining = limit - used
     assert requested <= remaining, (
@@ -283,14 +288,21 @@ def _gpu_limit() -> tuple[int, str]:
     return DEFAULT_GPU_LIMIT_MIN, "default (sacctmgr unavailable)"
 
 
-def _gpu_used() -> float:
+def _gpu_used() -> float | None:
+    """Used GPU-minutes, or ``None`` when usage cannot be read.
+
+    ``None`` must not become ``0.0``: a permission denial would then look like a
+    fresh account and the gate would pass with the full grant "remaining".
+    """
     try:
         out = subprocess.run(
             ["sacct", "-A", ACCOUNT, "-X", "--format=Elapsed,AllocTRES", "-n", "-P"],
             capture_output=True, text=True, timeout=60,
         ).stdout
     except (OSError, subprocess.SubprocessError):
-        return 0.0
+        return None
+    if not out.strip():
+        return None
     used = 0.0
     for line in out.splitlines():
         parts = line.split("|")

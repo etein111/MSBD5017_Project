@@ -273,6 +273,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     uri_prefix = str(summary.get("storage", "dataset:"))
     written = 0
     verdicts: dict[str, int] = {}
+    counter = args.out / "trials.json"
     for item in items(args.database, args.replay, args.cas, assets):
         request = request_for(
             item,
@@ -281,23 +282,39 @@ def main(argv: Sequence[str] | None = None) -> int:
             source=args.source,
             uri=f"{uri_prefix}#{item.manifest.dataset_id}:{item.asset}",
         )
+        cutoff_block = request.manifest.cutoff_block
+        cutoff_ts = request.cutoff_timestamp or 0
+        submitter = (
+            None
+            if args.config == "B"
+            else RecordingSubmitter(
+                counter_path=counter,
+                timestamp=lambda block, ts=cutoff_ts, c=cutoff_block: ts + 12 * (block - c),
+            )
+        )
         run = run_signal(
             request,
             source_for(request, source=args.source, model_url=args.model_url),
-            submitter=RecordingSubmitter(),
+            submitter=submitter,
         )
         paths = write_run_directory(args.out, run, files=item.files)
         if args.verify:
-            verdict, code = verify_run(
-                paths,
-                run,
-                data_url=args.data_rpc,
-                independent_url=args.independent_rpc,
-                settlement_url=args.settlement_rpc,
-                settlement_chain_id=args.settlement_chain_id,
-                agent=args.agent,
-                finality_depth=args.finality_depth,
-            )
+            try:
+                verdict, code = verify_run(
+                    paths,
+                    run,
+                    data_url=args.data_rpc,
+                    independent_url=args.independent_rpc,
+                    settlement_url=args.settlement_rpc,
+                    settlement_chain_id=args.settlement_chain_id,
+                    agent=args.agent,
+                    finality_depth=args.finality_depth,
+                )
+            except Exception as exc:  # noqa: BLE001 - a provider outage is not a verdict
+                # Replay commitments are simulated, so a live settlement chain
+                # usually has no such block. Record it rather than aborting.
+                print(f"verify skipped for {request.run_id}: {exc}", file=sys.stderr)
+                verdict, code = "failed", "DATA_UNAVAILABLE"
             run = run.with_verdict(verdict, code)
             write_run_directory(args.out, run, files=item.files)
             verdicts[verdict] = verdicts.get(verdict, 0) + 1

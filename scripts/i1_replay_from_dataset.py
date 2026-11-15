@@ -44,6 +44,7 @@ from data.replay import ENTRY_DELAY, HISTORY_BLOCKS, HORIZON_BLOCKS, schedule  #
 from schemas.canon import dataset_root  # noqa: E402
 from schemas.envelope import DataEnvelope  # noqa: E402
 from schemas.manifest import DatasetManifest, FileEntry  # noqa: E402
+from scripts.backfill import WINDOWS  # noqa: E402
 from scripts.i1_run import Item  # noqa: E402
 
 #: A B9 cutoff has this many files: 361 log pages x 2 pools + 362 heights x 6 calls.
@@ -64,9 +65,28 @@ def load_parent(dataset: Path) -> tuple[DatasetManifest, list[Record]]:
     manifest.verify_root()
     records = []
     for entry in manifest.files:
+        # Only envelopes can be replayed. A non-envelope artifact (the metrics
+        # table, once Track B publishes it in files[]) is rebuilt, not selected.
+        if not entry.path.startswith("envelopes/"):
+            continue
         raw = (dataset / entry.path).read_bytes()
         records.append(Record(entry.path, raw, json.loads(raw)))
     return manifest, records
+
+
+def check_window(manifest: DatasetManifest, window: str) -> None:
+    """Refuse to label an in-sample dataset as out-of-sample (and vice versa).
+
+    ``eval.replay`` splits the report only on the ``window`` field, so a
+    copy-pasted command would silently turn IS data into the "OOS" row.
+    """
+    pair = (manifest.start_block, manifest.end_block)
+    matched = [name for name, span in WINDOWS.items() if span == pair]
+    if matched and window not in matched:
+        raise SystemExit(
+            f"dataset {manifest.dataset_id} covers the {matched[0].upper()} window "
+            f"({pair[0]}..{pair[1]}) but --window is {window.upper()}"
+        )
 
 
 def _height(value: object) -> int:
@@ -208,6 +228,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     parent, records = load_parent(args.dataset)
+    check_window(parent, args.window)
     cutoffs = schedule(parent.start_block, parent.end_block)
     if not 0 <= args.index < len(cutoffs):
         parser.error(f"--index must be in [0, {len(cutoffs) - 1}]")

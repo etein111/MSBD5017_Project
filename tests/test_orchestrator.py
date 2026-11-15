@@ -549,3 +549,39 @@ def test_recording_submitter_persists_trials_and_timestamp(scenario, tmp_path) -
     resumed = RecordingSubmitter(counter_path=counter)
     assert resumed.submit(commit)["trial_index"] == 3
     assert resumed.submit(commit)["timestamp"] is None
+
+
+class _FixedRecordSource:
+    """A source that hands back a caller-supplied record (used to test binding)."""
+
+    name = "fixed-record"
+
+    def __init__(self, plan, record) -> None:
+        self.plan_obj = plan
+        self.record = record
+
+    def plan(self, table, *, created, horizon) -> PlannedSignal:
+        return PlannedSignal(plan=self.plan_obj, source=self.name, record=self.record)
+
+
+def test_produce_signal_rejects_a_record_with_a_different_entry(scenario) -> None:
+    run = _run(scenario)
+    moved = run.record.model_copy(update={"entry_block": run.record.entry_block + 1})
+    with pytest.raises(OrchestratorError, match="entry"):
+        produce_signal(
+            _request(scenario),
+            _FixedRecordSource(artifacts.load_plan(scenario.bundle), moved),
+        )
+
+
+def test_check_window_rejects_a_mislabelled_dataset(scenario) -> None:
+    from scripts.backfill import WINDOWS
+    from scripts.i1_replay_from_dataset import check_window
+
+    start, end = WINDOWS["is"]
+    manifest = artifacts.load_manifest(scenario.bundle).model_copy(
+        update={"start_block": start, "end_block": end}
+    )
+    with pytest.raises(SystemExit, match="IS window"):
+        check_window(manifest, "oos")
+    check_window(manifest, "is")

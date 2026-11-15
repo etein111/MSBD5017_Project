@@ -435,6 +435,22 @@ def produce_signal(
         raise OrchestratorError(
             "the source's record does not belong to the plan it returned"
         )
+    # The record must bind to the request, not to whatever the source's own
+    # dependencies said. Otherwise a mis-wired source commits one entry block
+    # while the run record reports another.
+    if record.entry_block != request.entry_block:
+        raise OrchestratorError(
+            f"record entry {record.entry_block} != request {request.entry_block}"
+        )
+    if record.signal_timestamp != request.signal_timestamp:
+        raise OrchestratorError(
+            "record signal_timestamp differs from the request's"
+        )
+    if (record.dataset_id, record.dataset_root) != (
+        request.manifest.dataset_id,
+        request.manifest.dataset_root,
+    ):
+        raise OrchestratorError("record dataset identity differs from the manifest")
     _emit(trace, "record", record.model_dump(mode="json"))
 
     commit = build_chain_commit(
