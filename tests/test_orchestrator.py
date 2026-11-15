@@ -534,3 +534,18 @@ def test_verifier_accepts_the_published_digest_convention(scenario, tmp_path) ->
     assert report.verdict == "complete", {
         level: result.code for level, result in report.levels.items()
     }
+
+
+def test_recording_submitter_persists_trials_and_timestamp(scenario, tmp_path) -> None:
+    counter = tmp_path / "trials.json"
+    submitter = RecordingSubmitter(counter_path=counter, timestamp=lambda b: 1_000 + b)
+    commit = _run(scenario).commit
+
+    first = submitter.submit(commit)
+    second = submitter.submit(commit)
+    assert (first["trial_index"], second["trial_index"]) == (1, 2)
+    assert first["timestamp"] == 1_000 + first["block"]
+
+    resumed = RecordingSubmitter(counter_path=counter)
+    assert resumed.submit(commit)["trial_index"] == 3
+    assert resumed.submit(commit)["timestamp"] is None

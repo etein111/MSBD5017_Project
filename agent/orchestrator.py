@@ -542,6 +542,11 @@ class RecordingSubmitter:
     lie strictly between the cutoff and the horizon end and at least
     ``finality_depth`` blocks after the cutoff — otherwise the record attests a
     timeline the chain could not have produced.
+
+    ``counter_path`` makes the trial index survive across processes: without it
+    every batch restarts at 1 and DSR's ``N`` becomes unauditable. ``timestamp``
+    supplies the commit block's header time (block -> unix seconds), so
+    ``latency_seconds`` is measurable.
     """
 
     def __init__(
@@ -550,10 +555,16 @@ class RecordingSubmitter:
         commit_block: int | None = None,
         start_index: int = 1,
         finality_depth: int = DEFAULT_FINALITY_DEPTH,
+        timestamp: Callable[[int], int] | None = None,
+        counter_path: Path | str | None = None,
     ) -> None:
         self.commit_block = commit_block
         self.finality_depth = finality_depth
+        self.timestamp = timestamp
+        self._counter_path = Path(counter_path) if counter_path is not None else None
         self._next = start_index
+        if self._counter_path is not None and self._counter_path.exists():
+            self._next = int(json.loads(self._counter_path.read_text("utf-8"))["next"])
 
     def submit(self, commit: ChainCommit) -> dict[str, Any]:
         block = self.commit_block
@@ -574,11 +585,17 @@ class RecordingSubmitter:
             )
         trial = self._next
         self._next += 1
+        if self._counter_path is not None:
+            self._counter_path.parent.mkdir(parents=True, exist_ok=True)
+            self._counter_path.write_text(
+                json.dumps({"next": self._next}) + "\n", encoding="utf-8"
+            )
         return {
             "mode": "recorded",
             "block": block,
             "trial_index": trial,
             "gas_used": 0,
+            "timestamp": None if self.timestamp is None else self.timestamp(block),
             "tx_hash": sha256_hex(f"i1-recorded:{commit.signal_id}:{trial}".encode()),
         }
 

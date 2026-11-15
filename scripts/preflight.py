@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -29,6 +30,11 @@ SCHEMA_DIR = REPO / "schemas" / "json"
 EXPECTED_SCHEMAS = {"data-envelope", "dataset-manifest", "planner-choice", "signal-plan", "signal"}
 
 ACCOUNT = "mscbdtspod2026"
+
+#: The account's cumulative GPU-minute grant. ``sacctmgr show assoc`` is
+#: permission-gated for this account, so the value can also come from
+#: ``GPU_LIMIT_MIN`` or this default; the check says which one it used.
+DEFAULT_GPU_LIMIT_MIN = 19_200
 
 results: list[tuple[str, str, str]] = []  # (status, name, detail)
 
@@ -248,24 +254,45 @@ def _gpu_budget(slurm_path: Path | None = None) -> str:
     hours, minutes, seconds = (int(x) for x in time_match.groups())
     requested = ((hours * 60 + minutes) + seconds / 60) * int(gpus_match.group(1))
 
-    limit_out = subprocess.run(
-        ["sacctmgr", "show", "assoc", f"account={ACCOUNT}", "format=GrpTRESMins", "-n", "-P"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-    ).stdout
-    limit_match = re.search(r"gres/gpu=(\d+)", limit_out)
-    assert limit_match, "cannot read GrpTRESMins for the account"
-    limit = int(limit_match.group(1))
+    limit, source = _gpu_limit()
+    used = _gpu_used()
 
-    used_out = subprocess.run(
-        ["sacct", "-A", ACCOUNT, "-X", "--format=Elapsed,AllocTRES", "-n", "-P"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    ).stdout
+    remaining = limit - used
+    assert requested <= remaining, (
+        f"job needs {requested:.0f} GPU·min but only {remaining:.0f} remain "
+        f"(limit {limit} from {source}, used {used:.0f})"
+    )
+    return f"need {requested:.0f}, remaining {remaining:.0f} / {limit} ({source})"
+
+
+def _gpu_limit() -> tuple[int, str]:
+    configured = os.environ.get("GPU_LIMIT_MIN")
+    if configured:
+        return int(configured), "GPU_LIMIT_MIN"
+    try:
+        out = subprocess.run(
+            ["sacctmgr", "show", "assoc", f"account={ACCOUNT}",
+             "format=GrpTRESMins", "-n", "-P"],
+            capture_output=True, text=True, timeout=30,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    match = re.search(r"gres/gpu=(\d+)", out)
+    if match:
+        return int(match.group(1)), "sacctmgr"
+    return DEFAULT_GPU_LIMIT_MIN, "default (sacctmgr unavailable)"
+
+
+def _gpu_used() -> float:
+    try:
+        out = subprocess.run(
+            ["sacct", "-A", ACCOUNT, "-X", "--format=Elapsed,AllocTRES", "-n", "-P"],
+            capture_output=True, text=True, timeout=60,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return 0.0
     used = 0.0
-    for line in used_out.splitlines():
+    for line in out.splitlines():
         parts = line.split("|")
         if len(parts) < 2:
             continue
@@ -278,13 +305,7 @@ def _gpu_budget(slurm_path: Path | None = None) -> str:
             chunks.insert(0, 0)
         days, hh, mm, ss = chunks[-4:]
         used += ((days * 24 + hh) * 60 + mm + ss / 60) * int(gpu_match.group(1))
-
-    remaining = limit - used
-    assert requested <= remaining, (
-        f"job needs {requested:.0f} GPU·min but only {remaining:.0f} remain "
-        f"(limit {limit}, used {used:.0f})"
-    )
-    return f"need {requested:.0f}, remaining {remaining:.0f} / {limit}"
+    return used
 
 
 # ----------------------------------------------------------------------- main

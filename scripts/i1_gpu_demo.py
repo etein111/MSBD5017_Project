@@ -42,7 +42,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -221,13 +221,14 @@ def _summary(step: str, p: Mapping[str, Any]) -> list[str]:
     if step == "submission":
         return [f"{key:<22} {value}" for key, value in p.items()]
     if step in ("bundle", "artifacts"):
-        items = list(p["files"].items())
-        total = sum(size for _, size in items)
-        lines = [f"{len(items)} files, {total / 1e6:.1f} MB"]
-        for path, size in items[:6]:
+        lines = [
+            f"{p['count']} files, {p['bytes'] / 1e6:.1f} MB",
+            f"full list    {p['listing']}",
+        ]
+        for path, size in list(p["sample"].items())[:6]:
             lines.append(f"  {path:<58} {size:>9} B")
-        if len(items) > 6:
-            lines.append(f"  … {len(items) - 6} more (see the JSON payload)")
+        if p["count"] > 6:
+            lines.append(f"  … {p['count'] - 6} more")
         return lines
     if step == "verification":
         lines = [f"verdict      {p['verdict']}   checkable={p['checkable']}"]
@@ -442,6 +443,27 @@ def item_from_dataset(dataset: Path) -> Item:
     )
 
 
+def _listing(root: Path, name: str, files: dict[str, int]) -> dict[str, Any]:
+    """Counts + a sample in the trace; the full list goes to its own file."""
+    path = root / f"{name}.json"
+    path.write_text(json.dumps(files, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    ordered = sorted(files.items())
+    return {
+        "count": len(ordered),
+        "bytes": sum(size for _, size in ordered),
+        "sample": dict(ordered[:50]),
+        "listing": str(path),
+    }
+
+
+def _allocate_trial(path: Path) -> int:
+    """Take the next trial index from a durable counter (one per configuration)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    nxt = int(json.loads(path.read_text("utf-8"))["next"]) if path.exists() else 1
+    path.write_text(json.dumps({"next": nxt + 1}) + "\n", encoding="utf-8")
+    return nxt
+
+
 def run_one(
     item: Item,
     *,
@@ -455,6 +477,9 @@ def run_one(
     data_rpc: str | None,
     independent_rpc: str | None,
     echo: bool,
+    trial_counter: Path | None = None,
+    plan_source: Any | None = None,
+    trial_index: int | None = None,
 ) -> tuple[SignalRun, Path]:
     run_id = f"{source_name}-{config}-{item.point['dataset_id']}-{item.asset}"
     root = out / run_id
@@ -510,73 +535,116 @@ def run_one(
             source=source_name,
             uri=manifest_uri,
         )
-        if source_name == "rule":
-            plan_source = RuleSource()
-        else:
-            if model_url is None:
-                raise OrchestratorError("--source llm requires --model-url")
-            deps = RunnerDeps(
-                model=TracingModel(VLLMCaller(model_url, model=model), tracer),
-                dataset_id=request.manifest.dataset_id,
-                dataset_root=request.manifest.dataset_root,
-                chain_id=request.manifest.chain_id,
-                cutoff_block_hash=request.manifest.cutoff_block_hash,
-                entry_block=request.entry_block,
-                signal_timestamp=request.signal_timestamp,
-                horizon_blocks=request.horizon_blocks,
-            )
-            plan_source = LLMSource(PROFILES[config], deps)
+        if plan_source is None:
+            if source_name == "rule":
+                plan_source = RuleSource()
+            else:
+                if model_url is None:
+                    raise OrchestratorError("--source llm requires --model-url")
+                deps = RunnerDeps(
+                    model=TracingModel(VLLMCaller(model_url, model=model), tracer),
+                    dataset_id=request.manifest.dataset_id,
+                    dataset_root=request.manifest.dataset_root,
+                    chain_id=request.manifest.chain_id,
+                    cutoff_block_hash=request.manifest.cutoff_block_hash,
+                    entry_block=request.entry_block,
+                    signal_timestamp=request.signal_timestamp,
+                    horizon_blocks=request.horizon_blocks,
+                )
+                plan_source = LLMSource(PROFILES[config], deps)
+
+        cutoff_block = request.manifest.cutoff_block
+        cutoff_ts = request.cutoff_timestamp or 0
+
+        def commit_time(block: int) -> int:
+            # Replay has no settlement chain; 12 s per block is the same clock
+            # the recorded settlement header uses.
+            return cutoff_ts + 12 * (block - cutoff_block)
+
+        trial = trial_index
+        if trial is None and trial_counter is not None:
+            trial = _allocate_trial(trial_counter)
 
         run = run_signal(
-            request, plan_source, submitter=RecordingSubmitter(), trace=tracer
+            request,
+            plan_source,
+            # Config B is the un-anchored arm: it must not get a commitment.
+            # Its decision still consumes a trial, so DSR's N counts every call.
+            submitter=(
+                None
+                if config == "B"
+                else RecordingSubmitter(
+                    timestamp=commit_time,
+                    start_index=1 if trial is None else trial,
+                )
+            ),
+            trace=tracer,
         )
+        if trial is not None:
+            run = replace(
+                run, run_record=replace(run.run_record, trial_index=trial)
+            )
         paths = write_run_directory(out, run, files=item.files)
         tracer(
             "bundle",
-            {
-                "files": {
+            _listing(
+                root,
+                "bundle-files",
+                {
                     str(path.relative_to(paths["bundle"])): path.stat().st_size
                     for path in sorted(paths["bundle"].rglob("*"))
                     if path.is_file()
-                }
-            },
+                },
+            ),
         )
 
-        cutoff_timestamp = request.cutoff_timestamp or 0
-        report = verify_run(
-            run,
-            paths["bundle"],
-            envelopes=item.envelopes,
-            cutoff_timestamp=cutoff_timestamp,
-            data_rpc=data_rpc,
-            independent_rpc=independent_rpc,
-        )
-        tracer(
-            "verification",
-            {
-                "verdict": report.verdict,
-                "checkable": report.checkable,
-                "levels": {
-                    level: {
-                        "ok": result.ok,
-                        "code": result.code,
-                        "checks": [
-                            {
-                                "name": check.name,
-                                "ok": check.ok,
-                                "code": check.code,
-                                "detail": check.detail,
-                            }
-                            for check in result.checks
-                        ],
-                    }
-                    for level, result in report.levels.items()
+        report = None
+        if run.run_record.committed_at_block is None:
+            tracer(
+                "verification",
+                {
+                    "verdict": "",
+                    "checkable": False,
+                    "levels": {},
+                    "notes": ["config B carries no commitment, so L0-L3 cannot run"],
                 },
-                "notes": list(report.notes),
-            },
-        )
-        run = run.with_verdict(report.verdict, report.failure_code or "")
-        paths = write_run_directory(out, run, files=item.files)
+            )
+        else:
+            report = verify_run(
+                run,
+                paths["bundle"],
+                envelopes=item.envelopes,
+                cutoff_timestamp=cutoff_ts,
+                data_rpc=data_rpc,
+                independent_rpc=independent_rpc,
+            )
+        if report is not None:
+            tracer(
+                "verification",
+                {
+                    "verdict": report.verdict,
+                    "checkable": report.checkable,
+                    "levels": {
+                        level: {
+                            "ok": result.ok,
+                            "code": result.code,
+                            "checks": [
+                                {
+                                    "name": check.name,
+                                    "ok": check.ok,
+                                    "code": check.code,
+                                    "detail": check.detail,
+                                }
+                                for check in result.checks
+                            ],
+                        }
+                        for level, result in report.levels.items()
+                    },
+                    "notes": list(report.notes),
+                },
+            )
+            run = run.with_verdict(report.verdict, report.failure_code or "")
+            paths = write_run_directory(out, run, files=item.files)
         tracer("run_record_final", run.run_record.to_dict())
         written = {
             str(paths["run_record"]): paths["run_record"].stat().st_size,
@@ -586,7 +654,7 @@ def run_one(
             if path.is_file():
                 written[str(path)] = path.stat().st_size
         written[str(root / "trace.jsonl")] = (root / "trace.jsonl").stat().st_size
-        tracer("artifacts", {"files": written})
+        tracer("artifacts", _listing(root, "artifact-files", written))
         return run, root
     finally:
         tracer.close()
@@ -626,6 +694,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         stream = items(args.database, args.replay, args.cas, (args.asset,))
 
     results = []
+    counter = args.out / "trials.json"
+    if args.source == "llm":
+        if args.model_url is None:
+            parser.error("--source llm requires --model-url")
+        # The first request pays for CUDA-graph capture (~8 s in job 782414).
+        # Warm up outside the trace so E3 latency is not biased by it.
+        caller = VLLMCaller(args.model_url, model=args.model, max_tokens=8)
+        try:
+            caller.complete([{"role": "user", "content": "Reply with OK."}], None)
+            print("warmup: first completion done (excluded from the trace)")
+        except Exception as exc:  # noqa: BLE001 - warmup is best-effort
+            print(f"warmup failed (continuing): {exc}", file=sys.stderr)
+        finally:
+            caller.close()
     try:
         for index, item in enumerate(stream):
             if index >= args.limit:
@@ -642,6 +724,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 data_rpc=args.data_rpc,
                 independent_rpc=args.independent_rpc,
                 echo=not args.quiet,
+                trial_counter=counter,
             )
             results.append((run, root))
     finally:

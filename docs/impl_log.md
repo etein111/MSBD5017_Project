@@ -23,7 +23,7 @@
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
 | **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
-**测试：480 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：482 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
 
 **新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码）。集群 `m5017` 环境需重新 `pip install -e ".[dev]"` 后再跑 preflight。
@@ -964,6 +964,34 @@ rule 源在同一数据集上也得到 `complete`（先在本地 CPU 验证）�
 `runs/i1-gpu-demo/<run_id>/steps/`；`trace.jsonl` 是同一份流。
 
 这一步暴露并修复了上面的「文件摘要两种约定」。
+
+### 全量回放（rule 源，IS + OOS，104 信号/配置）
+
+```bash
+python scripts/i1_replay_all.py --dataset runs/b1/is-dataset-v1 --window is \
+  --config B --source rule --out runs/replay-final
+python scripts/i1_replay_all.py --dataset runs/b1/oos-dataset-v1 --window oos \
+  --config B --source rule --out runs/replay-final
+python scripts/i1_replay_all.py --reuse-b runs/replay-final --window is --out runs/replay-final
+python scripts/i1_replay_all.py --reuse-b runs/replay-final --window oos --out runs/replay-final
+python -m eval.replay --runs runs/replay-final --out runs/replay-final/eval
+```
+
+| 项 | B | C |
+|---|---|---|
+| 信号 | 104（52 IS + 52 OOS） | 104 |
+| 承诺 | 0（不锚定） | 104；**全部复用 B 的产物**（`same_as_b` 104/104） |
+| `V_complete` | 0 | **1.000** |
+| IS / OOS 命中 | 73.3% / 66.7% | 73.3% / 66.7% |
+| 延迟 | — | 100 块（中位） |
+| trialIndex | 1 … 104 | 与 B 相同 |
+
+`eval.replay` 的表格与 B 线验收记录的规则组合（IS 73.3% / OOS 66.7%）一致。
+C 的每一个 `signal_id` 都与 B 相同，证明「C 复用 B」在批量尺度上成立。
+
+本轮顺带修掉的问题（对应 `docs/remaining_todo.md` §7）：前瞻收益从父数据集计算、
+承诺回执带区块时间戳、`trials.json` 持久计数（B 的决策也占一个 trial）、
+B 不再被错误锚定、跑批前 warmup、文件清单单独落盘、预算上限可配置。
 
 ### 验收证据
 

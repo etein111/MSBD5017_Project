@@ -2,7 +2,7 @@
 
 B9's own builder (``data.replay``) needs the backfill sqlite, which was never
 published. The published dataset (B7 tarball -> ``runs/b1/is-dataset-v1``) has
-everything a replay point needs — the envelopes themselves — so this script
+everything a replay point needs — the envelopes themselves — so this module
 reproduces ``data.replay.select`` over the files:
 
 * log pages: ``fromBlock >= cutoff - 36,100`` and ``toBlock < cutoff`` (the page
@@ -12,7 +12,13 @@ reproduces ``data.replay.select`` over the files:
 The result must contain the same 2,894 files a B9 cutoff has — that count is the
 cross-check that this file-based selection matches B's sqlite-based one.
 
-Output is the ``--dataset`` directory ``scripts/i1_gpu_demo.py`` consumes.
+It also computes the **forward return** from the parent dataset when the parent
+covers the horizon: entry and horizon-end prices are read from the same pinned
+state samples, and the result goes into ``meta.json`` only — never into the
+dataset's ``files[]``, so it cannot reach a decision.
+
+The same functions are imported by ``scripts/i1_replay_all.py`` to run every
+cutoff in one process without materialising a dataset directory per point.
 """
 
 from __future__ import annotations
@@ -21,25 +27,46 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from agent.executor import compute_code_hash  # noqa: E402
+from agent.metrics.base import spot_price  # noqa: E402
 from agent.metrics.definitions import METRICS_VERSION  # noqa: E402
 from agent.metrics.table import build_table  # noqa: E402
 from agent.orchestrator import TABLE_PATH, attach_table  # noqa: E402
-from data.cas import EnvelopeStore  # noqa: E402
-from data.manifest import build_manifest  # noqa: E402
 from data.quality import decode_inputs  # noqa: E402
 from data.replay import ENTRY_DELAY, HISTORY_BLOCKS, HORIZON_BLOCKS, schedule  # noqa: E402
+from schemas.canon import dataset_root  # noqa: E402
 from schemas.envelope import DataEnvelope  # noqa: E402
-from schemas.manifest import DatasetManifest  # noqa: E402
+from schemas.manifest import DatasetManifest, FileEntry  # noqa: E402
+from scripts.i1_run import Item  # noqa: E402
 
-#: A B9 cutoff has this many files: 361 log pages x 2 pools + 362 sample heights x 6 calls.
-EXPECTED_FILES = 2_894
+#: A B9 cutoff has this many files: 361 log pages x 2 pools + 362 heights x 6 calls.
+EXPECTED_ENVELOPES = 2_894
+
+
+@dataclass(frozen=True)
+class Record:
+    """One published envelope: its CAS path, raw bytes and parsed payload."""
+
+    path: str
+    raw: bytes
+    payload: dict
+
+
+def load_parent(dataset: Path) -> tuple[DatasetManifest, list[Record]]:
+    manifest = DatasetManifest.model_validate_json((dataset / "manifest.json").read_bytes())
+    manifest.verify_root()
+    records = []
+    for entry in manifest.files:
+        raw = (dataset / entry.path).read_bytes()
+        records.append(Record(entry.path, raw, json.loads(raw)))
+    return manifest, records
 
 
 def _height(value: object) -> int:
@@ -54,13 +81,119 @@ def visible(payload: dict, *, first: int, cutoff: int) -> bool:
     method = payload["method"]
     params = payload["params"]
     if method == "eth_getLogs":
-        start = _height(params["fromBlock"])
-        end = _height(params["toBlock"])
-        return start >= first and end < cutoff
+        return _height(params["fromBlock"]) >= first and _height(params["toBlock"]) < cutoff
     if method == "eth_call":
-        height = _height(params["tag"])
-        return first <= height <= cutoff
+        return first <= _height(params["tag"]) <= cutoff
     raise ValueError(f"unexpected method {method!r}")
+
+
+def select(records: Sequence[Record], *, first: int, cutoff: int) -> list[Record]:
+    return [record for record in records if visible(record.payload, first=first, cutoff=cutoff)]
+
+
+def price_at(records: Sequence[Record], asset: str, height: int) -> Decimal | None:
+    """Spot price at a pinned height, from the parent's state samples."""
+    subset = [record.payload for record in records if record.payload["block_number"] == height]
+    if not subset:
+        return None
+    decoded = decode_inputs([DataEnvelope.model_validate(payload) for payload in subset], asset)
+    return spot_price(decoded.snapshots[0])
+
+
+def forward_return(
+    records: Sequence[Record], asset: str, entry: int, horizon_end: int
+) -> Decimal | None:
+    """``exit / entry - 1`` when the parent covers both heights, else ``None``.
+
+    ``None`` means "not observable from this dataset", which the evaluation
+    treats as different from zero. If the parent does cover the horizon, a
+    missing value would silently shrink E2's sample, so it is computed eagerly.
+    """
+    entry_price = price_at(records, asset, entry)
+    exit_price = price_at(records, asset, horizon_end)
+    if entry_price is None or exit_price is None or entry_price == 0:
+        return None
+    return exit_price / entry_price - 1
+
+
+def build_item(
+    parent: DatasetManifest,
+    records: Sequence[Record],
+    *,
+    asset: str,
+    cutoff: int,
+    forward: Decimal | None,
+) -> Item:
+    """Assemble the ``Item`` the traced pipeline consumes, without touching disk."""
+    first = cutoff - HISTORY_BLOCKS
+    selected = select(records, first=first, cutoff=cutoff)
+    envelopes = tuple(DataEnvelope.model_validate(record.payload) for record in selected)
+    cutoff_sample = next(
+        e for e in envelopes if e.block_number == cutoff and e.method == "eth_call"
+    )
+    decoded = decode_inputs(envelopes, asset)
+    table = build_table(
+        asset=asset,
+        as_of_block=cutoff,
+        snapshots=decoded.snapshots,
+        swaps=decoded.swaps,
+        borrow_rates=decoded.borrow_rates,
+    )
+    files = [
+        FileEntry(path=record.path, sha256=envelope.envelope_hash())
+        for record, envelope in zip(selected, envelopes, strict=True)
+    ]
+    files.sort(key=lambda entry: entry.path)
+    base = DatasetManifest(
+        dataset_id=f"{parent.dataset_id}-c{cutoff}",
+        chain_id=parent.chain_id,
+        assets=list(parent.assets),
+        start_block=first,
+        end_block=cutoff,
+        cutoff_block=cutoff,
+        cutoff_block_hash=cutoff_sample.block_hash,
+        feature_defs_version=METRICS_VERSION,
+        query_version=parent.query_version,
+        processing_code_hash=parent.processing_code_hash,
+        files=files,
+        dataset_root=dataset_root(entry.model_dump(mode="json") for entry in files),
+        storage=parent.storage,
+    )
+    manifest, table_bytes = attach_table(base, table)
+    entry = cutoff + ENTRY_DELAY
+    return Item(
+        point={
+            "dataset_id": manifest.dataset_id,
+            "cutoff_block": cutoff,
+            "entry_block": entry,
+            "horizon_end_block": entry + HORIZON_BLOCKS,
+        },
+        asset=asset,
+        manifest=manifest,
+        table=table,
+        table_bytes=table_bytes,
+        envelope_bytes={record.path: record.raw for record in selected},
+        stamp=datetime.fromtimestamp(cutoff_sample.block_timestamp, UTC).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        forward=forward,
+        envelopes=envelopes,
+        decoded=decoded,
+    )
+
+
+def plot(point: Item, parent: DatasetManifest) -> dict:
+    return {
+        "dataset_id": point.manifest.dataset_id,
+        "dataset_root": point.manifest.dataset_root,
+        "table_hash": point.table.table_hash(),
+        "snapshots": len(point.decoded.snapshots) if point.decoded else 0,
+        "swaps": len(point.decoded.swaps) if point.decoded else 0,
+        "files": len(point.manifest.files),
+        "envelopes": len(point.envelopes),
+        "forward": None if point.forward is None else str(point.forward),
+        "parent": parent.dataset_id,
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -74,113 +207,57 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
 
-    parent = DatasetManifest.model_validate_json(
-        (args.dataset / "manifest.json").read_bytes()
-    )
-    parent.verify_root()
+    parent, records = load_parent(args.dataset)
     cutoffs = schedule(parent.start_block, parent.end_block)
     if not 0 <= args.index < len(cutoffs):
         parser.error(f"--index must be in [0, {len(cutoffs) - 1}]")
     cutoff = cutoffs[args.index]
-    first = cutoff - HISTORY_BLOCKS
+    entry = cutoff + ENTRY_DELAY
+    forward = forward_return(records, args.asset, entry, entry + HORIZON_BLOCKS)
     print(
         f"parent {parent.dataset_id} root={parent.dataset_root} files={len(parent.files)}",
         flush=True,
     )
     print(
-        f"{args.window.upper()} cutoff #{args.index} = {cutoff} "
-        f"(history {first}, {len(cutoffs)} cutoffs)",
+        f"{args.window.upper()} cutoff #{args.index} = {cutoff}, forward="
+        f"{'n/a' if forward is None else format(forward, '.8f')}",
         flush=True,
     )
 
-    selected = []
-    cutoff_hash = None
-    for entry in parent.files:
-        payload = json.loads((args.dataset / entry.path).read_bytes())
-        if not visible(payload, first=first, cutoff=cutoff):
-            continue
-        envelope = DataEnvelope.model_validate(payload)
-        if envelope.block_number == cutoff and envelope.method == "eth_call":
-            cutoff_hash = cutoff_hash or envelope.block_hash
-        selected.append(envelope)
-    if cutoff_hash is None:
-        raise SystemExit(f"no state sample at cutoff {cutoff}")
-    print(f"selected {len(selected)} envelopes (B9 expects {EXPECTED_FILES})", flush=True)
-    if len(selected) != EXPECTED_FILES:
+    item = build_item(parent, records, asset=args.asset, cutoff=cutoff, forward=forward)
+    if len(item.envelopes) != EXPECTED_ENVELOPES:
         print(
-            f"WARNING: {len(selected)} != {EXPECTED_FILES}; the selection differs from B9",
+            f"WARNING: {len(item.envelopes)} envelopes != {EXPECTED_ENVELOPES}",
             file=sys.stderr,
         )
+    print(f"selected {len(item.envelopes)} envelopes (B9 expects {EXPECTED_ENVELOPES})")
 
     dataset_dir = args.out / "dataset"
-    dataset_dir.mkdir(parents=True, exist_ok=True)
-    store = EnvelopeStore(dataset_dir)
-    dataset_id = f"{parent.dataset_id}-c{cutoff}"
-    manifest = build_manifest(
-        selected,
-        store,
-        dataset_id=dataset_id,
-        chain_id=1,
-        assets=list(parent.assets),
-        start_block=first,
-        end_block=cutoff,
-        cutoff_block=cutoff,
-        cutoff_block_hash=cutoff_hash,
-        feature_defs_version=METRICS_VERSION,
-        query_version="queries/b1-raw/1",
-        processing_code_hash=compute_code_hash(),
-        storage=f"file://{dataset_dir.as_posix()}",
-    )
-    decoded = decode_inputs(selected, args.asset)
-    table = build_table(
-        asset=args.asset,
-        as_of_block=cutoff,
-        snapshots=decoded.snapshots,
-        swaps=decoded.swaps,
-        borrow_rates=decoded.borrow_rates,
-    )
-    manifest, table_bytes = attach_table(manifest, table)
+    for record in select(records, first=cutoff - HISTORY_BLOCKS, cutoff=cutoff):
+        target = dataset_dir / record.path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(record.raw)
     (dataset_dir / TABLE_PATH).parent.mkdir(parents=True, exist_ok=True)
-    (dataset_dir / TABLE_PATH).write_bytes(table_bytes)
+    (dataset_dir / TABLE_PATH).write_bytes(item.table_bytes)
     (dataset_dir / "manifest.json").write_text(
-        json.dumps(manifest.model_dump(mode="json"), indent=2, sort_keys=True) + "\n",
+        json.dumps(item.manifest.model_dump(mode="json"), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-
-    cutoff_ts = next(
-        e.block_timestamp for e in selected if e.block_number == cutoff and e.method == "eth_call"
-    )
-    entry = cutoff + ENTRY_DELAY
-    meta = {
-        "asset": args.asset,
-        "stamp": datetime.fromtimestamp(cutoff_ts, UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "forward": None,
-        "point": {
-            "dataset_id": dataset_id,
-            "cutoff_block": cutoff,
-            "entry_block": entry,
-            "horizon_end_block": entry + HORIZON_BLOCKS,
-        },
-    }
     (dataset_dir / "meta.json").write_text(
-        json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
-
-    print(
         json.dumps(
             {
-                "dataset_id": dataset_id,
-                "dataset_root": manifest.dataset_root,
-                "table_hash": table.table_hash(),
-                "snapshots": len(decoded.snapshots),
-                "swaps": len(decoded.swaps),
-                "liquidations": len(decoded.liquidity_changes),
-                "files": len(manifest.files),
-                "dataset_dir": str(dataset_dir),
+                "asset": args.asset,
+                "stamp": item.stamp,
+                "forward": None if item.forward is None else str(item.forward),
+                "point": item.point,
             },
             indent=2,
+            sort_keys=True,
         )
+        + "\n",
+        encoding="utf-8",
     )
+    print(json.dumps(plot(item, parent), indent=2))
     return 0
 
 
