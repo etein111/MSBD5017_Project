@@ -13,7 +13,7 @@ from itertools import chain
 from pathlib import Path
 
 from agent.tools.context import resolve_block
-from data.fetcher import RPCError, RPCProvider, log_queries, snapshot_queries
+from data.fetcher import RetryableRPCError, RPCError, RPCProvider, log_queries, snapshot_queries
 from schemas.envelope import DataEnvelope
 
 WINDOWS = {
@@ -126,6 +126,7 @@ def main() -> int:
     provider = RPCProvider(url, name=args.provider, rps=args.rps)
     start = time.monotonic()
     complete = False
+    exit_code = 1
     covered_blocks = None
     try:
         if provider.chain_id() != 1:
@@ -135,6 +136,9 @@ def main() -> int:
         else:
             covered_blocks = backfill(provider, args.mode, args.page_size, args.output, args.blocks)
             complete = True
+    except RetryableRPCError as exc:
+        exit_code = os.EX_TEMPFAIL
+        print(json.dumps({"error": str(exc)}), flush=True)
     except (RPCError, ValueError, KeyboardInterrupt) as exc:
         print(json.dumps({"error": str(exc) or "interrupted"}), flush=True)
     finally:
@@ -152,7 +156,7 @@ def main() -> int:
                 CU_RATES[method] * count for method, count in provider.attempts.items()
             ),
         }), flush=True)
-    return 0 if complete else 1
+    return 0 if complete else exit_code
 
 
 if __name__ == "__main__":

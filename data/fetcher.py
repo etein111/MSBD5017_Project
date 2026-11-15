@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import ssl
 import time
 from collections import Counter
 from collections.abc import Iterator
 from functools import lru_cache
+from http.client import IncompleteRead
 from itertools import count
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -19,6 +21,10 @@ from agent.tools.provider import ProviderResponse
 
 class RPCError(RuntimeError):
     pass
+
+
+class RetryableRPCError(RPCError):
+    """A transient request failure that exhausted its short retries."""
 
 
 class RPCProvider:
@@ -58,10 +64,16 @@ class RPCProvider:
                 status = exc.code
                 retry_after = exc.headers.get("Retry-After", "")
                 exc.close()
-                if status not in (408, 429) and not 500 <= status < 600:
+                # A transient redirect can clear on retry. Keep POSTing to the
+                # configured RPC URL so the request and credentials stay there.
+                if status not in (308, 408, 429) and not 500 <= status < 600:
                     raise RPCError(f"{method}: HTTP {status}") from None
                 failure = f"HTTP {status}"
-            except (URLError, TimeoutError, ConnectionError) as exc:
+            except ssl.SSLCertVerificationError:
+                raise RPCError(f"{method}: TLS certificate verification failed") from None
+            except (URLError, TimeoutError, ConnectionError, ssl.SSLError, IncompleteRead) as exc:
+                if isinstance(getattr(exc, "reason", None), ssl.SSLCertVerificationError):
+                    raise RPCError(f"{method}: TLS certificate verification failed") from None
                 failure = type(getattr(exc, "reason", exc)).__name__
             else:
                 try:
@@ -83,7 +95,7 @@ class RPCProvider:
                     retry_after.isdecimal() and len(retry_after) <= 6
                 ) else 0
                 time.sleep(max(delay, 2**attempt))
-        raise RPCError(f"{method}: {failure} after {self._attempt_limit} attempts")
+        raise RetryableRPCError(f"{method}: {failure} after {self._attempt_limit} attempts")
 
     def chain_id(self) -> int:
         return int(self._request("eth_chainId", []).result, 16)

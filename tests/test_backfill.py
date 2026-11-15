@@ -3,7 +3,9 @@
 import io
 import json
 import sqlite3
+import ssl
 from contextlib import closing
+from http.client import IncompleteRead
 from urllib.error import HTTPError
 
 import pytest
@@ -13,15 +15,19 @@ from data import fetcher
 from scripts import backfill
 
 
-@pytest.mark.parametrize("status", [408, 429])
-def test_pinned_retry_keeps_wire_params_and_response(monkeypatch, status):
+@pytest.mark.parametrize("failure", [308, 408, 429, ssl.SSLError, IncompleteRead])
+def test_pinned_retry_keeps_wire_params_and_response(monkeypatch, failure):
     requests = []
     raw = b'{"jsonrpc":"2.0","id":1,"result":[]}\n'
 
     def send(request, *, timeout):
         requests.append(json.loads(request.data))
         if len(requests) == 1:
-            raise HTTPError(request.full_url, status, "transient error", {}, None)
+            if failure is ssl.SSLError:
+                raise ssl.SSLError("record layer failure")
+            if failure is IncompleteRead:
+                raise IncompleteRead(b"partial response")
+            raise HTTPError(request.full_url, failure, "transient error", {}, None)
         return io.BytesIO(raw)
 
     monkeypatch.setattr(fetcher, "urlopen", send)
