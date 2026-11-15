@@ -1,14 +1,15 @@
 # MSBD5017 Track B 交接
 
-交接人 **张歆洁** · 初版 2026-11-11，更新 2026-11-15（香港时间）
+交接人 **张歆洁** · 初版 2026-11-11，最后更新 2026-11-15 合并到 main 之后（香港时间）
 
 下次接手先看第 1、2 节确认状态，再看第 5 节的注意事项。正式数据上的所有数字和复现命令在
 [Track B 验收记录](track_b_acceptance.md)。
 
 ## 1. 当前状态一览
 
-- **分支**：`xinjie/track-b`，已推送到 `origin/xinjie/track-b`。**还没有合并到 `main`**。2026-11-15 检查过，和 `origin/main`（`e57ce56`）合并无冲突。
-- **测试**：`.venv/bin/python -m pytest` 307 通过、1 跳过；`scripts/preflight.py` clean；新增代码 ruff 无报错。
+- **main**：Track B 已于 2026-11-15 合并进 `main`（合并提交 `4b8bd4b`）。合并后的 main 测试 342 通过、1 跳过（含叶川的 A6），`scripts/preflight.py` clean。
+- **分支**：`xinjie/track-b` 继续保留，内容和 main 上的 Track B 部分一致，**多了本文件**。本文件是个人备忘，故意没有合进 main。
+- **以后的改动**：在 `xinjie/track-b` 上改，改完再合一次进 main；合并时照这次的做法，把 `docs/track_b_handoff.md` 排除在外。只改本文件就留在分支上，不用合。
 - **公开数据**：[`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1) 的 Release `data-v1`。
 - **本机数据**：`runs/` 约 2.7 GB，被 Git 忽略。回填的 SQLite 只存在这台机器上，换机器前要先备份（见 5.1）。
 
@@ -36,6 +37,12 @@
 | **I3 短前瞻实验** | [`scripts/live_daily.py`](../scripts/live_daily.py) 和测试已就绪 | 部署后接链上承诺，每日运行两周，目标 ≥ 24 个信号 | Track C 的 Sepolia `SignalLedger` |
 | **R2 相关工作** | 英文初稿在 [`report_r2_r3_draft.md`](report_r2_r3_draft.md)，文献论断都标了 `[TODO: verify]` | 逐篇读原文，核对后删掉标记；preprint 不能写成已发表 | 无 |
 | **R3 信任模型与系统设计** | 英文初稿同上，Track B 部分按实际实现写完，合约和验证器段落标了 `[TRACK C]` | 和张沛对齐 `trust_model.md` 和 R1，再合成"方法"一章 | 张沛 |
+
+### 2.3 要告诉组里的
+
+- Track B 已经进 main，不用再请叶川合并。
+- `DataEnvelope` 字段、`dataset_root` 公式、`borrow_rate` 单位都已确认，叶川待办里这几条可以划掉。
+- 问张沛：正式 `query_version` 是否沿用 `queries/b1-raw/1`；Sepolia 合约什么时候部署；I2 回放节奏是否沿用现在的设定。
 
 ## 3. 复现命令
 
@@ -104,6 +111,9 @@ ETH_RPC_URL_2=... .venv/bin/python -m scripts.crosscheck runs/b1/is.sqlite runs/
 - 同一个 SQLite 同一时间只能有一个回填进程写入。`resume_backfill.py` 用 `runs/b1/resume.lock` 加锁，直接跑 `scripts.backfill` 前要确认没有守护进程在跑。
 - 续跑后的请求数和 CU 要把 `backfill.log` 里**各段**汇总加起来，单段汇总只是那一次进程的数字。
 - zsh 不会自动按空格拆分 `$VAR`，给命令传多个文件时要直接写出来，或者用数组。
+- **合并进 main 时排除本文件**：`git merge --no-ff --no-commit xinjie/track-b`，然后 `git rm --cached docs/track_b_handoff.md && rm docs/track_b_handoff.md`，跑完测试再提交。合并完记得 `git switch xinjie/track-b` 切回来，否则在 main 上看不到本文件。
+  如果分支上改过本文件，合并时会报本文件"修改/删除冲突"，这是正常的，照样 `git rm` 掉即可。
+- **不要把 main 合进 `xinjie/track-b`**（`git merge main` 或 `git pull origin main`）：main 的合并提交里删除了本文件，合回来时 git 会把它当成"main 删了这个文件"：分支上没改过就被直接删掉，改过就报冲突，选错了也会删掉。要用 main 上队友的新代码，在 main 上看，或者用 `git rebase` 前先备份本文件。
 - 改代码后跑全量测试和 `scripts/preflight.py`，并用 `ruff check` 检查改过的文件。仓库里旧文件本来就有 lint 报错，跟我们这次改动无关，不用管。
 
 ## 6. 给其他线的接口
