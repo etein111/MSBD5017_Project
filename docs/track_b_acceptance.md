@@ -72,7 +72,6 @@
 | OOS | `https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-oos-v1.tar.gz` | 87 MB | `0x06dc9ff27118a5862cfd9566b275291edc79f74ad02a5a89cebd4e6679372f13` |
 
 2026-11-15 在本机未登录状态下从两个公开 URI 下载并校验，均通过，root 与 B3 一致。
-剩下的验收动作是请组里另一位同学在自己的机器上跑一次 `verify`。
 
 ## B9 回放数据集
 
