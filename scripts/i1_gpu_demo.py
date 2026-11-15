@@ -43,6 +43,7 @@ import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,7 @@ sys.path.insert(0, str(REPO))
 from agent.llm import VLLMCaller  # noqa: E402
 from agent.metrics.table import MetricsTable  # noqa: E402
 from agent.orchestrator import (  # noqa: E402
+    TABLE_PATH,
     LLMSource,
     OrchestratorError,
     RecordingSubmitter,
@@ -62,10 +64,12 @@ from agent.orchestrator import (  # noqa: E402
     write_run_directory,
 )
 from agent.profiles import PROFILES, RunnerDeps  # noqa: E402
+from data.quality import decode_inputs  # noqa: E402
 from schemas.canon import sha256_hex  # noqa: E402
 from schemas.envelope import DataEnvelope  # noqa: E402
+from schemas.manifest import DatasetManifest  # noqa: E402
 from scripts.i1_run import Item, items, load_points, request_for  # noqa: E402
-from verifier import Bundle, Commitment, DirectoryStore, verify  # noqa: E402
+from verifier import Bundle, Commitment, DirectoryStore, artifacts, verify  # noqa: E402
 from verifier.chain import JsonRpcChain, RecordedChain, call_key  # noqa: E402
 from verifier.types import BlockHeader  # noqa: E402
 
@@ -216,8 +220,15 @@ def _summary(step: str, p: Mapping[str, Any]) -> list[str]:
         return lines
     if step == "submission":
         return [f"{key:<22} {value}" for key, value in p.items()]
-    if step == "bundle":
-        return [f"{path:<52} {size:>10} B" for path, size in p["files"].items()]
+    if step in ("bundle", "artifacts"):
+        items = list(p["files"].items())
+        total = sum(size for _, size in items)
+        lines = [f"{len(items)} files, {total / 1e6:.1f} MB"]
+        for path, size in items[:6]:
+            lines.append(f"  {path:<58} {size:>9} B")
+        if len(items) > 6:
+            lines.append(f"  … {len(items) - 6} more (see the JSON payload)")
+        return lines
     if step == "verification":
         lines = [f"verdict      {p['verdict']}   checkable={p['checkable']}"]
         for level, body in p["levels"].items():
@@ -230,8 +241,6 @@ def _summary(step: str, p: Mapping[str, Any]) -> list[str]:
         return lines
     if step in ("run_record", "run_record_final"):
         return [f"{key:<22} {value}" for key, value in p.items() if key != "schema_version"]
-    if step == "artifacts":
-        return [f"{path:<60} {size:>10} B" for path, size in p["files"].items()]
     return [_preview(p)]
 
 
@@ -400,6 +409,39 @@ def _envelope_brief(envelope: DataEnvelope) -> dict[str, Any]:
     }
 
 
+def item_from_dataset(dataset: Path) -> Item:
+    """Load the directory ``scripts/i1_fetch_real.py`` wrote."""
+    meta = json.loads((dataset / "meta.json").read_text("utf-8"))
+    manifest = DatasetManifest.model_validate_json((dataset / "manifest.json").read_bytes())
+    files = {entry.path: (dataset / entry.path).read_bytes() for entry in manifest.files}
+    envelopes = tuple(
+        DataEnvelope.model_validate_json(files[entry.path])
+        for entry in manifest.files
+        if entry.path.startswith("envelopes/")
+    )
+    table = artifacts.table_from_payload(json.loads(files[TABLE_PATH]))
+    try:
+        decoded = decode_inputs(envelopes, meta["asset"])
+    except ValueError as exc:
+        # The committed table is what the pipeline uses; the decode is only for
+        # the trace's step 03. Say so rather than failing the run.
+        print(f"warning: cannot decode inputs for tracing: {exc}", file=sys.stderr)
+        decoded = None
+    forward = meta.get("forward")
+    return Item(
+        point=meta["point"],
+        asset=meta["asset"],
+        manifest=manifest,
+        table=table,
+        table_bytes=files[TABLE_PATH],
+        envelope_bytes={key: value for key, value in files.items() if key != TABLE_PATH},
+        stamp=meta["stamp"],
+        forward=None if forward is None else Decimal(forward),
+        envelopes=envelopes,
+        decoded=decoded,
+    )
+
+
 def run_one(
     item: Item,
     *,
@@ -536,15 +578,15 @@ def run_one(
         run = run.with_verdict(report.verdict, report.failure_code or "")
         paths = write_run_directory(out, run, files=item.files)
         tracer("run_record_final", run.run_record.to_dict())
-        artifacts = {
+        written = {
             str(paths["run_record"]): paths["run_record"].stat().st_size,
             str(paths["commit"]): paths["commit"].stat().st_size,
         }
         for path in sorted(paths["bundle"].rglob("*")):
             if path.is_file():
-                artifacts[str(path)] = path.stat().st_size
-        artifacts[str(root / "trace.jsonl")] = (root / "trace.jsonl").stat().st_size
-        tracer("artifacts", {"files": artifacts})
+                written[str(path)] = path.stat().st_size
+        written[str(root / "trace.jsonl")] = (root / "trace.jsonl").stat().st_size
+        tracer("artifacts", {"files": written})
         return run, root
     finally:
         tracer.close()
@@ -554,9 +596,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--database", required=True, type=Path)
-    parser.add_argument("--replay", required=True, type=Path)
-    parser.add_argument("--cas", required=True, type=Path)
+    parser.add_argument("--dataset", type=Path, default=None,
+                        help="prepared dataset dir from scripts/i1_fetch_real.py")
+    parser.add_argument("--database", type=Path, default=None)
+    parser.add_argument("--replay", type=Path, default=None)
+    parser.add_argument("--cas", type=Path, default=None)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--config", default="C", choices=("B", "C"))
     parser.add_argument("--source", default="llm", choices=("llm", "rule"))
@@ -570,12 +614,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="write the trace but do not echo")
     args = parser.parse_args(argv)
 
-    summary, _ = load_points(args.replay)
-    storage = str(summary.get("storage", "dataset:"))
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.dataset is not None:
+        stream = iter([item_from_dataset(args.dataset)])
+        storage = f"file://{args.dataset.as_posix()}"
+    else:
+        if not (args.database and args.replay and args.cas):
+            parser.error("give --dataset, or all of --database/--replay/--cas")
+        summary, _ = load_points(args.replay)
+        storage = str(summary.get("storage", "dataset:"))
+        stream = items(args.database, args.replay, args.cas, (args.asset,))
 
     results = []
-    stream = items(args.database, args.replay, args.cas, (args.asset,))
     try:
         for index, item in enumerate(stream):
             if index >= args.limit:
@@ -595,7 +645,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             results.append((run, root))
     finally:
-        stream.close()
+        close = getattr(stream, "close", None)
+        if close is not None:
+            close()
 
     print("\n" + "=" * 78)
     print("summary")

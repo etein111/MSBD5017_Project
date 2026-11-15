@@ -8,28 +8,22 @@
 #SBATCH --time=00:30:00
 #SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/i1_%j.out
 
-# I1 on real data and a real model: one B9 replay cutoff, every step traced.
+# I1 on real data and a real model: one replay cutoff, every step traced.
 #
 #   decode -> metrics table -> Qwen2.5-7B planner (guided JSON) -> executor
 #          -> SignalRecord -> commitSignal arguments -> L0-L3 verifier
 #
-# Same two-environment shape as a6.slurm (vLLM in `retool`, client in `m5017`).
-# Override the data paths with I1_DATABASE / I1_REPLAY / I1_CAS if B-line's
-# outputs live somewhere else:
+# The dataset comes from scripts/i1_replay_from_dataset.py (cut from the
+# published B7 release). Same two-environment shape as a6.slurm.
 #
-#   I1_DATABASE=/scratch/.../runs/b1/is.sqlite \
-#   I1_REPLAY=/scratch/.../runs/b9/is \
-#   I1_CAS=/scratch/.../runs/b1/is-dataset-v1 \
-#   sbatch scripts/i1_gpu.slurm
+#   I1_DATASET=/scratch/.../runs/i1-real/dataset sbatch scripts/i1_gpu.slurm
 set -uo pipefail
 
 ROOT=/scratch/mscbdtspod2026/cyeah/m5017
 CODE=$ROOT/code
 MODEL=$ROOT/models/Qwen2.5-7B-Instruct
 
-DATABASE=${I1_DATABASE:-$ROOT/runs/b1/is.sqlite}
-REPLAY=${I1_REPLAY:-$ROOT/runs/b9/is}
-CAS=${I1_CAS:-$ROOT/runs/b1/is-dataset-v1}
+DATASET=${I1_DATASET:-$ROOT/runs/i1-real/dataset}
 OUT=${I1_OUT:-$ROOT/runs/i1-gpu-demo}
 CONFIG=${I1_CONFIG:-C}
 ASSET=${I1_ASSET:-WETH}
@@ -51,8 +45,8 @@ conda activate m5017
 python scripts/preflight.py || { echo "FATAL: preflight failed"; exit 1; }
 conda deactivate
 
-for path in "$DATABASE" "$REPLAY" "$CAS" "$MODEL"; do
-  [ -e "$path" ] || { echo "FATAL: missing $path (set I1_* env vars)"; exit 1; }
+for path in "$DATASET" "$MODEL"; do
+  [ -e "$path" ] || { echo "FATAL: missing $path (set I1_DATASET)"; exit 1; }
 done
 
 # ------------------------------------------------------------------- vLLM
@@ -87,9 +81,7 @@ conda deactivate
 conda activate m5017
 export PYTHONNOUSERSITE=1
 python scripts/i1_gpu_demo.py \
-  --database "$DATABASE" \
-  --replay "$REPLAY" \
-  --cas "$CAS" \
+  --dataset "$DATASET" \
   --out "$OUT" \
   --config "$CONFIG" \
   --asset "$ASSET" \

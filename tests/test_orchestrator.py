@@ -483,3 +483,54 @@ def test_demo_script_runs_and_verifies(tmp_path) -> None:
     assert by_config["B"].committed is None        # B does not anchor
     assert by_config["C"].verdict == "complete"    # C anchors and verifies
     assert (where["root"] / "C" / "demo-C.json").is_file()
+
+
+def test_verifier_accepts_the_published_digest_convention(scenario, tmp_path) -> None:
+    """Track B commits the envelope's canonical hash, not the file's bytes.
+
+    The published B7 datasets are built that way, so a verifier that only hashed
+    file bytes would report HASH_MISMATCH on every real dataset.
+    """
+    from dataclasses import replace as dataclass_replace
+
+    from schemas.canon import dataset_root
+    from schemas.envelope import DataEnvelope as Envelope
+
+    manifest, files = _manifest_and_files(scenario)
+    entries = []
+    for entry in manifest.files:
+        digest = (
+            Envelope.model_validate_json(files[entry.path]).envelope_hash()
+            if entry.path.startswith("envelopes/")
+            else entry.sha256
+        )
+        entries.append(entry.model_copy(update={"sha256": digest}))
+    rebuilt = manifest.model_copy(
+        update={
+            "files": entries,
+            "dataset_root": dataset_root(item.model_dump(mode="json") for item in entries),
+        }
+    )
+
+    run = produce_signal(
+        _request(scenario, manifest=rebuilt),
+        FixedPlanSource(artifacts.load_plan(scenario.bundle)),
+    )
+    paths = write_run_directory(tmp_path, run, files=files)
+    commitment = dataclass_replace(
+        scenario.commitment,
+        dataset_root=run.commit.dataset_root,
+        plan_hash=run.commit.plan_hash,
+        signal_hash=run.commit.signal_hash,
+        signal_id=run.commit.signal_id,
+    )
+    report = verify(
+        commitment,
+        bundle=Bundle(DirectoryStore(paths["bundle"])),
+        settlement=scenario.settlement,
+        data=scenario.data,
+        independent=scenario.independent,
+    )
+    assert report.verdict == "complete", {
+        level: result.code for level, result in report.levels.items()
+    }

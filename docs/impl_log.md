@@ -23,7 +23,7 @@
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
 | **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
-**测试：479 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +5；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：480 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
 
 **新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码）。集群 `m5017` 环境需重新 `pip install -e ".[dev]"` 后再跑 preflight。
@@ -866,6 +866,8 @@ journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `stri
 | `scripts/i1_demo.py` | 一条命令的离线演示：合成数据集 → A/B/C 三种配置 → 写 run 目录 → C 交真验证器 → 打印 verdict |
 | `scripts/i1_gpu_demo.py` | 真实数据 + 真模型的**打点演示**：15 步中间产物全部落盘（`steps/*.json` + `trace.jsonl`）并逐条回显 |
 | `scripts/i1_gpu.slurm` | 单卡作业：preflight → vLLM（`retool`）→ 真实管线（`m5017`） |
+| `scripts/i1_replay_from_dataset.py` | 从 B7 发布的父数据集切出一个 B9 回放点（文件版 `data.replay.select`，产出必须正好 2,894 个 envelope） |
+| `scripts/i1_fetch_real.py` | 备用：无发布数据时，从公共归档 RPC 现场抓一个窗口（带 `fetched.jsonl` 断点续传） |
 
 ### 管线
 
@@ -940,6 +942,16 @@ sbatch scripts/i1_gpu.slurm
 
 **验证的诚实边界：** 回放不发交易，所以 settlement 链是 `recorded-settlement`（单块合成头）；数据链默认用同一批 envelope 构建的 `RecordedChain`，报告会写 `same_capture=true`。传 `--data-rpc/--independent-rpc` 可换成两个真实 RPC 端点。
 
+### 真实数据证据（2026-11-15）
+
+在集群上跑通：从 B7 公开 release 下载并校验 IS 数据集（54,864 文件，`dataset_root` 0x154d… 与文档一致），
+切出 cutoff #0（18,259,265）的回放点——**选中 2,894 个 envelope，与 B9 完全一致**——然后跑 rule 源全链路：
+
+- dataset `weth-wbtc-is-v1-c18259265`，362 快照 / 19,121 swaps / 1,341 流动性事件
+- 计划 → 执行 → 记录 → 11 参数 → L0–L3 验证：**`verdict=complete`**
+
+这一步暴露并修复了上面的「文件摘要两种约定」。
+
 ### 验收证据
 
 `tests/test_orchestrator.py::test_bundle_passes_the_verifier_end_to_end`：拿项目自带的合成自洽数据集（`verifier.demo`），经**本编排器**重跑，交给 **C 线真验证器**，得到 `verdict == "complete"`。这就是 I1 验收「验证器对全部信号输出 true」的离线证据。
@@ -964,6 +976,7 @@ sbatch scripts/i1_gpu.slurm
 | `dataset_root` 与 B9 不同 | `points.json` 的 root 只覆盖 envelope；I1 发布的 bundle 把指标表也纳入 `files[]`，root 随之改变。**I2 应消费 I1 的 bundle，不要拿 `points.json` 的 root 对账**；这也等于把 §10.3 的缺口在 I1 侧补上（建议 B 线正式发布时同步） |
 | L 配置 | `LLMSource` 可跑 L profile 的规划，但**泄漏注入实验**仍由 `eval.injection` 负责（它构造的是真正带越界 envelope 的 bundle）；I1 不重做 |
 | 真实上链 | `RecordingSubmitter` 只记录承诺；发 `commitSignal` 是 I3（`verifier.ledger.LedgerSubmitter` + 钱包）。`--verify` 是 C7 式实时检查，不是本地证明 |
+| **文件摘要两种约定（跨线 bug）** | Track B 的 `data.cas` 把 `envelope_hash()`（不含 `provider`/`fetched_at`）写进 `files[].sha256`；Track C 的 `verifier.demo` 用文件字节哈希。B7 发布的数据集全是前者。I1 联调时二者冲突：`write_bundle`/L1 只查字节哈希 → 真实数据集必然 `HASH_MISMATCH`。已在 `agent/orchestrator._file_matches` 与 `verifier/levels._file_digest_matches` 同时接受两种，并加回归测试。**需 C 线（张沛）review 这个改动** |
 | 每 (cutoff, asset) 一份 manifest | 每个资产的指标表不同，所以 bundle 里只含该资产的表；envelope 集合仍是父数据集的全集（暂未按池子裁剪，L1 抽样时再优化） |
 
 ---

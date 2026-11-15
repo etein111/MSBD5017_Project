@@ -54,6 +54,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from pydantic import ValidationError
+
 from agent.baselines import decide_plans, rule_combo
 from agent.executor import (
     EXECUTOR_VERSION,
@@ -68,6 +70,7 @@ from agent.planner.prompt import PROMPT_VERSION
 from agent.profiles.runner import FreeTextAnalysis, Profile, RunnerDeps
 from agent.profiles.runner import produce as produce_profile
 from schemas.canon import dataset_root, sha256_hex
+from schemas.envelope import DataEnvelope
 from schemas.manifest import DatasetManifest, FileEntry
 from schemas.plan import BlockRef, SignalPlan
 from schemas.signal import SignalRecord
@@ -636,8 +639,11 @@ def write_bundle(
             f"files do not match the manifest: missing={missing} extra={extra}"
         )
     for path, digest in declared.items():
-        if sha256_hex(files[path]) != digest:
-            raise OrchestratorError(f"{path} does not match its manifest digest {digest}")
+        if not _file_matches(path, files[path], digest):
+            raise OrchestratorError(
+                f"{path} matches neither its file digest nor its envelope hash "
+                f"({digest})"
+            )
 
     target = Path(root)
     target.mkdir(parents=True, exist_ok=True)
@@ -719,6 +725,27 @@ def write_commit(root: Path | str, run: SignalRun) -> Path:
 def _table_bytes(table: MetricsTable) -> bytes:
     text = json.dumps(table.payload(), indent=2, sort_keys=True) + "\n"
     return text.encode("utf-8")
+
+
+def _file_matches(path: str, raw: bytes, digest: str) -> bool:
+    """Accept both digest conventions the project actually ships.
+
+    ``verifier.demo`` declares ``sha256(file bytes)``. Track B's ``data.cas``
+    declares the envelope's canonical hash, which excludes ``provider`` and
+    ``fetched_at``; that is what the published B7 datasets' roots are built
+    over. A bundle writer that only knew the first would reject every real
+    dataset, so envelope files are checked both ways and other artifacts
+    (the metrics table) only by their bytes.
+    """
+    declared = digest.lower()
+    if sha256_hex(raw) == declared:
+        return True
+    if not path.startswith("envelopes/"):
+        return False
+    try:
+        return DataEnvelope.model_validate_json(raw).envelope_hash() == declared
+    except ValidationError:
+        return False
 
 
 def _opt_int(value: Any) -> int | None:
