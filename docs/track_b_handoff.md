@@ -2,64 +2,123 @@
 
 交接人 **张歆洁** · 初版 2026-11-11，更新 2026-11-15（香港时间）
 
-## 1. 分支与工作区
+下次接手先看第 1、2 节确认状态，再看第 5 节的注意事项。正式数据上的所有数字和复现命令在
+[Track B 验收记录](track_b_acceptance.md)。
 
-- 工作分支为 `xinjie/track-b`，远端为 `origin/xinjie/track-b`，尚未合并到 `main`。
-- 项目从 `MSBD5017_Project/` 根目录运行。2026-11-15 完整验证：`.venv/bin/python -m pytest` **307 通过、1 跳过**，`scripts/preflight.py` clean。
-- `runs/` 被 Git 忽略，包含回填数据库、日志、导出的数据集和本机 RPC 配置文件 `runs/b1/rpc-url`。RPC 地址含凭据，通过本机配置或安全渠道交接。
+## 1. 当前状态一览
 
-## 2. 任务状态
+- **分支**：`xinjie/track-b`，已推送到 `origin/xinjie/track-b`。**还没有合并到 `main`**。2026-11-15 检查过，和 `origin/main`（`e57ce56`）合并无冲突。
+- **测试**：`.venv/bin/python -m pytest` 307 通过、1 跳过；`scripts/preflight.py` clean；新增代码 ruff 无报错。
+- **公开数据**：[`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1) 的 Release `data-v1`。
+- **本机数据**：`runs/` 约 2.7 GB，被 Git 忽略。回填的 SQLite 只存在这台机器上，换机器前要先备份（见 5.1）。
 
-正式数据上的数字与复现命令见 [Track B 验收记录](track_b_acceptance.md)。
+## 2. 任务完成情况
 
-| 任务 | 代码 | 状态 |
+### 2.1 已完成
+
+| 任务 | 代码 | 结果 |
 |---|---|---|
-| **B1 链上抓取** | [抓取器](../data/fetcher.py)、[回填](../scripts/backfill.py)、[续跑守护](../scripts/resume_backfill.py)、[实测记录](b1_backfill.md) | ✅ IS 54,864 / OOS 54,856 条全部写入，两窗口合计约 40.5 小时、约 410 万 CU。 |
-| **B2 内容寻址存储** | [CAS](../data/cas.py) | ✅ |
-| **B3 数据集清单** | [清单](../data/manifest.py)、[导出](../scripts/build_manifest.py) | ✅ 正式 IS/OOS 清单已导出，root 见验收记录。`query_version` 暂用 `queries/b1-raw/1`。 |
-| **B4 时间点校验** | [PIT 校验器](../data/pit.py) | ✅ 主网路径已验证；Sepolia 承诺路径等合约部署后联调。 |
-| **B5 双 RPC 抽查** | [比较](../data/crosscheck.py)、[入口](../scripts/crosscheck.py) | ✅ 50 条样本（每窗口 25）与 Alchemy 逐字节一致。 |
-| **B6 解码与质量检查** | [解码器](../data/quality.py)、[全量报告](../scripts/quality_report.py) | ✅ 两窗口两资产全部断言通过。 |
-| **B7 数据发布** | [打包与校验](../data/publish.py)、[入口](../scripts/publish.py) | ✅ 已发布到公开仓库 [`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1)，从公开 URI 下载校验通过。待组员独立复核一次。 |
-| **B8 数据字典** | [数据字典](data_dictionary.md) | ✅ 已补充正式数据的质量结论。 |
-| **B9 回放数据集** | [切分](../data/replay.py)、[入口](../scripts/build_replay.py) | ✅ IS/OOS 各 26 个 cutoff，每配置合计 104 信号，每个 cutoff 一份独立 manifest。 |
-| **B10 基线** | [基线](../agent/baselines/__init__.py)、[回放运行](../scripts/run_baselines.py) | ✅ 五个固定基线在 IS/OOS 上跑通；IS 选参的规则组合基线留给 I2。 |
-| **I3 短前瞻实验** | [每日运行](../scripts/live_daily.py) | ⬜ 入口与测试已就绪，链上承诺依赖 Sepolia `SignalLedger`。 |
-| **R2/R3 英文报告** | — | ⬜ |
+| **B1 链上抓取** | [抓取器](../data/fetcher.py)、[回填](../scripts/backfill.py)、[续跑守护](../scripts/resume_backfill.py)、[实测记录](b1_backfill.md) | IS 54,864 条、OOS 54,856 条全部写入，和预期一致。合计约 40.5 小时、约 410 万 CU。 |
+| **B2 内容寻址存储** | [CAS](../data/cas.py) | 去重、读回重算哈希、篡改检测都有测试。 |
+| **B3 数据集清单** | [清单](../data/manifest.py)、[导出](../scripts/build_manifest.py) | IS root `0x154d1344…a982857e`，OOS root `0xbb5659d0…3dba757bb`。 |
+| **B4 时间点校验** | [PIT 校验器](../data/pit.py) | 主网路径用真实区块头验证过。 |
+| **B5 双 RPC 抽查** | [比较](../data/crosscheck.py)、[入口](../scripts/crosscheck.py) | 每窗口 25 条、共 50 条，与 Alchemy 逐字节一致。 |
+| **B6 解码与质量检查** | [解码器](../data/quality.py)、[全量报告](../scripts/quality_report.py) | 两窗口、两资产的断言全部通过。 |
+| **B7 数据发布** | [打包与校验](../data/publish.py)、[入口](../scripts/publish.py) | 已发布到公开 Release，在本机未登录状态下从公开链接下载校验通过。 |
+| **B8 数据字典** | [数据字典](data_dictionary.md) | 已补充正式数据的质量结论。 |
+| **B9 回放数据集** | [切分](../data/replay.py)、[入口](../scripts/build_replay.py) | IS、OOS 各 26 个 cutoff，每配置合计 104 个信号，每个 cutoff 一份独立 manifest。 |
+| **B10 基线** | [基线](../agent/baselines/__init__.py)、[回放运行](../scripts/run_baselines.py) | 五个固定基线走同一个 `execute()`，IS 和 OOS 都有结果。 |
 
-## 3. 复现顺序
+### 2.2 未完成
+
+| 任务 | 现状 | 下一步 | 依赖 |
+|---|---|---|---|
+| **B7 第三方复核** | 我自己从公开链接校验过 | 请一位组员在自己的机器上跑一次 `scripts.publish verify`（命令见第 3 节） | 组员 |
+| **B10 规则组合基线** | 计划 §D.3 的第六个基线还没做 | 在 IS 上选参数，记录选择过程和 trial 数，OOS 不再调 | 和 I2 一起做 |
+| **I3 短前瞻实验** | [`scripts/live_daily.py`](../scripts/live_daily.py) 和测试已就绪 | 部署后接链上承诺，每日运行两周，目标 ≥ 24 个信号 | Track C 的 Sepolia `SignalLedger` |
+| **R2 相关工作** | 未开始 | 不要把 preprint 写成已发表 | 无，现在就能写 |
+| **R3 信任模型与系统设计** | 未开始 | 和张沛的 R1 合成"方法"一章 | 可以先起草 |
+
+### 2.3 需要别人回复的事
+
+1. **叶川**：合并 `xinjie/track-b`。另外告诉他 `DataEnvelope` 字段和 `dataset_root` 公式已确认，`borrow_rate` 的单位也核对过了，他待办里这两条可以划掉。
+2. **张沛（Track C）**：
+   - 正式 `query_version` 是否沿用 `queries/b1-raw/1`？
+   - Sepolia 合约什么时候部署？
+   - I2 回放的节奏用不用我现在的设定？
+3. **组员**：B7 的第三方复核。
+
+## 3. 复现命令
+
+在 `MSBD5017_Project/` 根目录运行。OOS 把 `is` 换成 `oos`。
 
 ```sh
-# 回填（中断后自动续跑）
+# B1 回填（中断后自动续跑；同一时间只能有一个写入进程）
 .venv/bin/python -m scripts.resume_backfill
-# 清单、质量、抽查
+# B3 导出清单
 .venv/bin/python -m scripts.build_manifest runs/b1/is.sqlite runs/b1/is-dataset-v1 \
   --dataset-id weth-wbtc-is-v1 --storage file:./runs/b1/is-dataset-v1 --query-version queries/b1-raw/1
+# B6 质量检查
 .venv/bin/python -m scripts.quality_report runs/b1/is.sqlite runs/b1/oos.sqlite
+# B5 双 RPC 抽查（第二端点 URL 只从环境变量读取）
 ETH_RPC_URL_2=... .venv/bin/python -m scripts.crosscheck runs/b1/is.sqlite runs/b1/oos.sqlite \
   --provider alchemy --log-page 10
-# 发布与第三方校验
-.venv/bin/python -m scripts.publish package runs/b1/is-dataset-v1 runs/b7/weth-wbtc-is-v1.tar.gz --storage https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz
-.venv/bin/python -m scripts.publish verify https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz \
+# B7 打包与第三方校验
+.venv/bin/python -m scripts.publish package runs/b1/is-dataset-v1 runs/b7/public/weth-wbtc-is-v1.tar.gz \
+  --storage https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz
+.venv/bin/python -m scripts.publish verify \
+  https://github.com/arianaxinjie/msbd5017-data/releases/download/data-v1/weth-wbtc-is-v1.tar.gz \
   --root 0x154d1344015a45be25d96686cffa78520c0620fb52730c147eb75b28a982857e
-# 回放切分与基线
+# B9 回放切分，B10 基线
 .venv/bin/python -m scripts.build_replay is runs/b1/is.sqlite runs/b1/is-dataset-v1 runs/b9/is
 .venv/bin/python -m scripts.run_baselines runs/b1/is.sqlite runs/b9/is
 ```
 
-OOS 把以上的 `is` 换成 `oos`。
+## 4. 做的时候遇到的问题
 
-## 4. 给其他线的接口
+| 问题 | 原因 | 怎么解决的 |
+|---|---|---|
+| 计划写 500 块分页，实际跑不了 | dRPC 的 500 块查询返回 HTTP 400；Alchemy 免费档只支持 10 块 | 改用 100 块分页，`b1_backfill.md` 有记录。**报告里要写明这处和计划不一致** |
+| 回填中断了约 20 次 | 公共 dRPC 不稳定：TLS 记录层错误、截断响应、HTTP 308/408 | 这些错误改成重试；重试用完就以 `EX_TEMPFAIL` 退出，由 `scripts/resume_backfill.py` 等一会儿再续跑 |
+| 找不到能免费读归档的第二个 RPC | publicnode、Ankr 要 API key，llamarpc 返回 525，merkle 被限流 | B5 用 `runs/b1/rpc-url` 里的 Alchemy（10 块分页）做第二端点 |
+| 质量检查第一次报了 4 处异常 | 零额 Burn、WETH 单样本跌 12.85%、OOS WETH 流动性深度飙升 | 逐个查过都是真实数据：零额 Burn 是 LP 只领手续费；暴跌是 2025-10-10 的清算行情；深度飙升是剧烈波动时 LP 集中挂单。去掉了零额检查，结论写进了数据字典 |
+| 包含 cutoff 的那一页日志越过 cutoff | 日志按回填起点每 100 块分页，cutoff 落在页中间 | 整页排除，不裁剪原始响应。所以回放数据集的 Swap 只到 `cutoff - 1`，状态快照到 `cutoff` |
+| 项目仓库是私有的，Release 外人下载不了 | GitHub 私有仓库的附件需要权限 | 用自己账号新建公开仓库 `arianaxinjie/msbd5017-data`，只放数据 |
+| 从 GitHub 下载 OOS 时中途断开 | 同样的 SSL 网络错误 | 重试一次就通过了。校验工具改成下载失败返回 2、校验失败返回 1，免得把断网误判成数据被改 |
+| 自动模式的权限检查偶尔拒绝命令 | 提示 "classifier error"，属于临时错误 | 把长命令拆开分步重跑 |
 
-- **I2 历史回放（Track C / 叶川）**：`runs/b9/{is,oos}/points.json` 给出每个 cutoff 的 `dataset_id`、`dataset_root`、
-  `cutoff_block_hash`、`entry_block` 和 `horizon_end_block`。`data.replay.select(db, config, cutoff)` 返回该 cutoff 的全部 envelope，
-  可直接 `decode_inputs` → `build_table` → profile runner。前瞻价格在 `outcomes.json`，不要放进决策数据。
-- **A ↔ B6 `borrow_rate`**：解码器给原始 ray 整数，A2 除以 1e27 一次即可；全量结果 APR 在 0.14%–16.8%，标度一致。
-- **B10 返回类型**：基线走 `execute()` 得到 `ExecutionResult`，记录由 `build_signal_record` 显式传入 `entry_block` 与区块时间戳生成。
+## 5. 下次必须注意
 
-## 5. 需要组长或 Track C 确认
+### 5.1 数据与凭据
 
-1. **哈希与跨 RPC 规范**：正式清单使用 `envelope_hash` 写入 `files[].sha256`、冻结的 `dataset_root` 公式和 `queries/b1-raw/1`。
-   `DataEnvelope` 字段与 `dataset_root` 公式由本分支实现确认，可以从叶川的阻塞项里划掉。
-2. **回放调度**：每 25,200 块一个 cutoff、入场延迟 100 块、horizon 7,200 块。若 I2 需要别的节奏，改 `data/replay.py` 的常量并重新生成。
-3. **B4 / I3**：真实 Sepolia 事件适配需和 Track C 联调。
+- **`runs/` 只在这台机器上**，包括两个回填 SQLite（约 1.1 GB）、导出的数据集、回放结果和日志。公开 Release 只有打包好的数据集，**没有 SQLite**。换机器或清理磁盘前，先备份 `runs/b1/is.sqlite` 和 `runs/b1/oos.sqlite`，否则 B9/B10 需要重新回填约 40 小时。
+- **`runs/b1/rpc-url` 里有 Alchemy 的 API key**，不要打印、提交或贴到聊天里。第二端点只通过 `ETH_RPC_URL_2` 环境变量传入，脚本不会把它写进输出。
+- 不要把 `runs/` 加进 Git。
+
+### 5.2 改了什么就要重做什么
+
+- **改 `query_version`、窗口或页大小**：要用新的 SQLite 路径重新回填，不能复用旧库，`backfill.py` 会拒绝配置不同的旧库。之后重新导出清单、重新打包，**发一个新的 Release（如 `data-v2`），不要覆盖 `data-v1`**，因为别人可能已经引用了旧的 root。
+- **`storage` 不进 root**：只改存放链接时重新打包即可，root 不变，但归档的 SHA-256 会变，Release 说明和 README 里的归档哈希要一起改。
+- **改 `data/replay.py` 或 `scripts/build_replay.py`**：`processing_code_hash` 会变，旧的回放 manifest 内容就对不上了，`write_once` 会报 "exists with different content"。要输出到新目录（如 `runs/b9-v2/is`），不要删旧目录硬覆盖。
+- **改回放节奏常量**（`STRIDE_BLOCKS`、`ENTRY_DELAY`、`HORIZON_BLOCKS`、`HISTORY_BLOCKS`）：同上，而且要先和 I2 的负责人确认，这些常量决定每配置的信号数。
+
+### 5.3 防泄漏
+
+- **`outcomes.json` 里的前瞻价格不能进任何决策数据**。`run_baselines.py` 是先生成记录、最后才接收益；I2 也要照这个顺序。
+- 回放模式的承诺一定晚于信号，所以"承诺先于结果"的强结论只能来自 I3 实盘，报告里要分开写。
+- 基线收益是没扣手续费的纸面毛收益，每窗口只有约 52 个样本，置信区间很宽，不能当显著结论用。
+
+### 5.4 运行
+
+- 同一个 SQLite 同一时间只能有一个回填进程写入。`resume_backfill.py` 用 `runs/b1/resume.lock` 加锁，直接跑 `scripts.backfill` 前要确认没有守护进程在跑。
+- 续跑后的请求数和 CU 要把 `backfill.log` 里**各段**汇总加起来，单段汇总只是那一次进程的数字。
+- zsh 不会自动按空格拆分 `$VAR`，给命令传多个文件时要直接写出来，或者用数组。
+- 改代码后跑全量测试和 `scripts/preflight.py`，并用 `ruff check` 检查改过的文件。仓库里旧文件本来就有 lint 报错，跟我们这次改动无关，不用管。
+
+## 6. 给其他线的接口
+
+- **I2 历史回放**：`runs/b9/{is,oos}/points.json` 列出每个 cutoff 的 `dataset_id`、`dataset_root`、`cutoff_block_hash`、
+  `entry_block` 和 `horizon_end_block`。`data.replay.select(db, config, cutoff)` 返回该 cutoff 可见的全部 envelope，
+  接着 `decode_inputs` → `build_table` → profile runner 即可。前瞻价格在 `outcomes.json`。
+- **A ↔ B6 `borrow_rate`**：解码器给原始 ray 整数，A2 除以 1e27 一次即可；全量结果 APR 在 0.14%–16.8%，单位一致。
+- **基线和执行器**：基线走 `execute()` 得到 `ExecutionResult`，再由 `build_signal_record` 显式传入 `entry_block` 和区块时间戳生成记录。
