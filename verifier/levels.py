@@ -311,12 +311,15 @@ def check_data_integrity(
         except Exception as exc:  # MissingArtifact or transport
             missing.append(f"{entry.path}: {exc}")
             continue
-        digest = sha256_hex(raw)
-        if digest != entry.sha256.lower():
-            mismatched.append(f"{entry.path}: declared {entry.sha256[:18]}…, got {digest[:18]}…")
+        payload = _parse_json(raw)
+        if not _file_digest_matches(payload, raw, entry.sha256):
+            mismatched.append(
+                f"{entry.path}: declared {entry.sha256[:18]}…, file digest "
+                f"{sha256_hex(raw)[:18]}…, envelope hash "
+                f"{(_envelope_hash(payload) or '—')[:18]}…"
+            )
             continue
         files_ok += 1
-        payload = _parse_json(raw)
         if isinstance(payload, dict) and payload.get("schema_version") == "data-envelope/1.0":
             envelopes.append((entry.path, payload))
         else:
@@ -836,6 +839,32 @@ def _parse_json(raw: bytes) -> Any:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
+
+
+def _envelope_hash(payload: Any) -> str | None:
+    if not isinstance(payload, dict) or payload.get("schema_version") != "data-envelope/1.0":
+        return None
+    try:
+        return DataEnvelope.model_validate(payload).envelope_hash()
+    except Exception:  # noqa: BLE001 - a malformed envelope is simply a mismatch
+        return None
+
+
+def _file_digest_matches(payload: Any, raw: bytes, declared: str) -> bool:
+    """Two producers, two digest conventions, both content-addressed.
+
+    ``verifier.demo`` commits ``sha256(file bytes)``; ``data.cas`` (Track B)
+    commits the *envelope's* canonical hash, which deliberately excludes
+    ``provider`` and ``fetched_at``. Both are strong content digests, and the
+    published B7 datasets use the second — so rejecting it would make every
+    real dataset fail L1 with ``HASH_MISMATCH``. Accept either; the root still
+    binds whichever one the manifest declared.
+    """
+    declared = declared.lower()
+    if sha256_hex(raw) == declared:
+        return True
+    envelope = _envelope_hash(payload)
+    return envelope is not None and envelope == declared
 
 
 def cross_check_note(provider_a: ChainReader, provider_b: ChainReader) -> Mapping[str, str]:

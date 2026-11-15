@@ -2,13 +2,16 @@ PY ?= .venv/bin/python
 WINDOWS_PY ?= python
 
 .PHONY: help venv test schemas lint clean \
-        verify-demo eval-example vectors contracts-test contracts-build
+        verify-demo eval-example i1-demo vectors contracts-test contracts-build
 
 help:
 	@echo "make venv            - create .venv and install deps (dev extra)"
 	@echo "make test            - run the full Python test suite"
 	@echo "make schemas         - export JSON Schemas to schemas/json/ (for vLLM guided_json)"
 	@echo "make lint            - ruff check"
+	@echo ""
+	@echo "Track A (I1):"
+	@echo "make i1-demo         - synthetic A/B/C run through the orchestrator + verify (runs/i1-demo)"
 	@echo ""
 	@echo "Track C (verification):"
 	@echo "make vectors         - regenerate the signal_id conformance vectors (Python + Solidity)"
@@ -35,6 +38,11 @@ lint:
 clean:
 	rm -rf .pytest_cache schemas/json
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+# --------------------------------------------------------------------- Track A
+
+i1-demo:
+	$(PY) scripts/i1_demo.py --out runs/i1-demo
 
 # --------------------------------------------------------------------- Track C
 
