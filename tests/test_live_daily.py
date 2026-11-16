@@ -5,10 +5,14 @@ import json
 
 import pytest
 
+from agent.executor import execute
+from agent.orchestrator import TABLE_PATH
 from data import fetcher
 from data.fetcher import AAVE_POOL, EVENT_TOPICS, LIQUIDITY, POOL_ASSETS, SLOT0
 from schemas.signal import SignalRecord
 from scripts import live_daily
+from verifier import artifacts
+from verifier.store import open_bundle
 
 FINALIZED = 1_000_123
 LATEST = FINALIZED + 70
@@ -102,15 +106,35 @@ def test_daily_run_emits_verifiable_signals_and_reuses_cache(chain, tmp_path):
     assert summary["cutoff_block"] == 1_000_000
     assert summary["entry_block"] == LATEST + 300
     assert len(summary["signals"]) == len(live_daily.ASSETS) * len(live_daily.RULE_PLANS)
+    day_dir = out / summary["day"]
+    roots = {asset: d["dataset_root"] for asset, d in summary["datasets"].items()}
+    assert set(roots) == set(live_daily.ASSETS)
+    # Each asset commits its own table, so the roots differ from each other
+    # and from the envelope-only manifest.
+    assert len(set(roots.values()) | {summary["envelope_root"]}) == len(roots) + 1
     for signal in summary["signals"]:
         record = SignalRecord.model_validate(signal["record"])
-        assert record.dataset_root == summary["dataset_root"]
+        assert record.dataset_root == roots[record.asset]
         assert record.cutoff_block == 1_000_000 <= record.entry_block
         assert signal["result"]["status"] == "OK"
         assert signal["plan"]["created_at_block"]["block_hash"] == block_hash(1_000_000)
-    day_dir = out / summary["day"]
+
+        # The bundle is what the verifier opens: its manifest lists the table,
+        # re-derives the committed root, and replaying the table reproduces the
+        # committed decision.
+        bundle = open_bundle(day_dir / signal["bundle"])
+        manifest = artifacts.load_manifest(bundle).verify_root()
+        assert manifest.dataset_root == record.dataset_root
+        assert TABLE_PATH in {entry.path for entry in manifest.files}
+        assert len(manifest.files) == summary["envelopes"] + 1
+        table = artifacts.load_table(bundle)
+        assert table.table_hash() == signal["table_hash"]
+        assert table.asset == record.asset
+        plan = artifacts.load_plan(bundle)
+        assert execute(plan, table, record.executor_version).to_dict() == signal["result"]
+        assert artifacts.load_signal(bundle) == record
     saved = json.loads((day_dir / "signals.json").read_text())
-    assert saved["dataset_root"] == summary["dataset_root"]
+    assert saved["datasets"] == summary["datasets"]
     assert (day_dir / "dataset" / "manifest.json").is_file()
     with pytest.raises(ValueError, match="one run per UTC day"):
         live_daily.run(provider, output=out, cache=cache, storage="file:test")
@@ -121,7 +145,7 @@ def test_daily_run_emits_verifiable_signals_and_reuses_cache(chain, tmp_path):
     tomorrow = live_daily.LiveProvider("https://example.invalid", name="fake", rps=1e9)
     later = live_daily.run(tomorrow, output=tmp_path / "next", cache=cache, storage="file:test")
     assert later["cutoff_block"] == 1_007_200
-    assert later["dataset_root"] != summary["dataset_root"]
+    assert later["envelope_root"] != summary["envelope_root"]
     # 72 new pages plus the old one-block cutoff page, now a full page.
     assert chain.calls.count("eth_getLogs") == 73 * len(POOL_ASSETS)
     assert chain.calls.count("eth_call") == 72 * len(POOL_ASSETS) * 3

@@ -9,9 +9,22 @@ One invocation produces one dataset and one signal per configured rule plan:
    Every query sits on an absolute 100-block grid, so consecutive days repeat
    most queries; a SQLite cache keyed by the query reuses those envelopes;
 3. store the envelopes in CAS, build the manifest (B3) and check it (B4);
-4. decode (B6), build each asset's ``MetricsTable`` and run ``execute`` on the
-   fixed rule plans (plan.md §E.4: 11-16 to 11-23 use hand-fixed plans);
-5. write ``signals.json`` with the plan, decision and ``SignalRecord``.
+4. decode (B6), build each asset's ``MetricsTable`` and add it to that asset's
+   manifest as ``artifacts/metrics_table.json`` (C-line §10.3: the verifier
+   replays the committed table, so it must be inside ``dataset_root``);
+5. run ``execute`` on the fixed rule plans (plan.md §E.4: 11-16 to 11-23 use
+   hand-fixed plans) and write one verifier bundle per signal;
+6. write ``signals.json`` with the plan, decision and ``SignalRecord``.
+
+The envelopes are shared, but each asset has its own table, so each asset has
+its own manifest and ``dataset_root``. The shared ``dataset/manifest.json``
+lists the envelopes only and is never committed.
+
+Layout under ``<output>/<day>/``::
+
+    dataset/                     shared envelopes + envelope-only manifest
+    bundles/<ASSET>-<i>-<rule>/  what the verifier opens for one signal
+    signals.json
 
 On-chain commitment is not done here. It needs the Sepolia ``SignalLedger``
 (Track C, C3); ``signals.json`` carries what ``commitSignal`` takes.
@@ -31,6 +44,7 @@ from pathlib import Path
 from agent.executor import EXECUTOR_VERSION, build_signal_record, execute
 from agent.metrics import METRICS_VERSION
 from agent.metrics.table import build_table
+from agent.orchestrator import TABLE_PATH, attach_table, write_bundle
 from agent.planner.build import build_plan
 from agent.planner.choice import PlanChoice
 from data.cas import EnvelopeStore, write_once
@@ -166,7 +180,12 @@ def run(
 
     created = BlockRef(chain_id=1, block_number=cutoff, block_hash=cutoff_hash)
     entry_block = head + entry_delay
+    dataset_dir = run_dir / "dataset"
+    envelope_bytes = {
+        entry.path: (dataset_dir / entry.path).read_bytes() for entry in manifest.files
+    }
     signals = []
+    datasets = {}
     for asset in ASSETS:
         decoded = decode_inputs(envelopes, asset)
         table = build_table(
@@ -176,20 +195,36 @@ def run(
             swaps=decoded.swaps,
             borrow_rates=decoded.borrow_rates,
         )
-        for rule in RULE_PLANS:
+        asset_manifest, table_bytes = attach_table(
+            manifest.model_copy(update={"dataset_id": f"{manifest.dataset_id}-{asset.lower()}"}),
+            table,
+        )
+        datasets[asset] = {
+            "dataset_id": asset_manifest.dataset_id,
+            "dataset_root": asset_manifest.dataset_root,
+            "files": len(asset_manifest.files),
+            "table_hash": table.table_hash(),
+        }
+        for index, rule in enumerate(RULE_PLANS):
             plan = build_plan(
                 PlanChoice(**rule), asset=asset, created_at_block=created,
                 horizon_blocks=HORIZON_BLOCKS,
             )
             result = execute(plan, table, EXECUTOR_VERSION)
             record = build_signal_record(
-                result, plan, dataset_id=manifest.dataset_id,
-                dataset_root=manifest.dataset_root, entry_block=entry_block,
+                result, plan, dataset_id=asset_manifest.dataset_id,
+                dataset_root=asset_manifest.dataset_root, entry_block=entry_block,
                 signal_timestamp=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            )
+            bundle = run_dir / "bundles" / f"{asset}-{index}-{rule['template_id']}"
+            write_bundle(
+                bundle, manifest=asset_manifest, plan=plan, record=record,
+                files={**envelope_bytes, TABLE_PATH: table_bytes},
             )
             signals.append({
                 "plan_source": "rule",
                 "rule": rule,
+                "bundle": str(bundle.relative_to(run_dir)),
                 "plan": plan.model_dump(mode="json"),
                 "table_hash": table.table_hash(),
                 "result": result.to_dict(),
@@ -205,9 +240,10 @@ def run(
         "cutoff_block": cutoff,
         "cutoff_timestamp": cutoff_time,
         "entry_block": entry_block,
-        "dataset_id": manifest.dataset_id,
-        "dataset_root": manifest.dataset_root,
-        "files": len(manifest.files),
+        "envelope_dataset_id": manifest.dataset_id,
+        "envelope_root": manifest.dataset_root,
+        "envelopes": len(manifest.files),
+        "datasets": datasets,
         "signals": signals,
     }
     write_once(run_dir / "signals.json", json.dumps(summary, indent=2).encode() + b"\n")
@@ -246,7 +282,7 @@ def main() -> int:
     )
     print(json.dumps({
         "cutoff_block": summary["cutoff_block"],
-        "dataset_root": summary["dataset_root"],
+        "dataset_roots": {a: d["dataset_root"] for a, d in summary["datasets"].items()},
         "signals": [
             (s["record"]["asset"], s["record"]["direction"], s["result"]["status"])
             for s in summary["signals"]
