@@ -40,8 +40,8 @@
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
 | 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⛔ | 卡在 Sepolia 部署（张沛）+ RPC/钱包；`scripts/live_daily.py` 已就绪 |
-| 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | ⬜ | C 线 §10.3 要求；I1 已在 bundle 侧补上，但 B 线自己的发布路径也要改 |
-| 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ⬜ | 验证器查不出来，只能人核对 |
+| 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`9d514f5`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
+| 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | 🟡 | `docs/report_r2_r3_draft.md` 已有草稿，合并进报告 |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ⬜ | 叶川第 2 项需要 |
 
@@ -74,8 +74,8 @@
 | # | 事项 | 状态 |
 |---|---|---|
 | 1 | `signal_id` = `abi.encodePacked`（129 字节），5 个向量逐字节一致 | ✅ C 线已确认，A 线 §8.4 可销项 |
-| 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ⬜ 待张歆洁 × 叶川核对 |
-| 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线发布路径待改 |
+| 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ✅ 张歆洁已核对，待叶川确认：`data/quality.py` 取 `getReserveData` 第 5 个字（`currentVariableBorrowRate`）→ `agent/metrics/base.py` ÷10²⁷ → 表内 `SCALE_RATE=9`（0.05 → 50,000,000）；B6 实测 IS WETH 2.30%–16.81%、WBTC 0.59%–1.57%，OOS WETH 1.83%–2.57%；与 `carry_regime` 的 θ∈[0.01, 0.15] 同一单位 |
+| 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线实盘路径已改（`9d514f5`，分支 `zhangxinjie/live-daily-table`）。注意 `signals.json` 字段变了：顶层 `dataset_root` 改为 `datasets.<资产>.dataset_root`。B7 历史发布路径未改 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | 🟡 兼容改动已在 main；**请张沛合并后复核**（不同意可单独回滚该 hunk） |
 | 4 | I2 的 L1 抽样规模写进 R4 | ⬜ 待张沛定 |
 | 5 | 实盘窗口起始日（11-16）与信号节奏 | ⬜ 待张歆洁确认 |
@@ -86,7 +86,7 @@
 1. **张沛**：Sepolia 部署（解 I3 的锁）→ 抽样规模决策。
 2. **叶川**：合入 I1 分支 → 用 rule 源跑真实回放 → 交接 run records。
 3. **张沛**：拿 run records 跑 I2 → 出 E1/E2/E3 表。
-4. **张歆洁**：Sepolia 就绪后启动 I3 每日实盘；同步修 `files[]` 与 `borrow_rate`。
+4. **张歆洁**：Sepolia 就绪后启动 I3 每日实盘（`files[]` 实盘路径已修，`borrow_rate` 已核对）。
 5. **叶川 + 张沛**：R5 / R4 填数字；**张歆洁**：R2/R3 合稿。
 
 ## 7. I1 真实运行（作业 782414）暴露的问题
@@ -107,7 +107,7 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | I2 统计 θ 与默认值重合率、跨 cutoff 分布 |
 | 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | 把 bundle 发布到 GitHub release/IPFS 后用公开 URI 重跑承诺 |
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | 用 `LedgerSubmitter` 返回的真实地址 |
-| 12 | **`liquidity_change` 单窗口 −54%** | `04_table.json`（3600） | 可能是真实 LP 撤离，也可能是解码/单位问题 | 张歆洁 | B6 加一条：单窗口 `liquidity_change` 超阈值时抽查对应 Mint/Burn 日志 |
+| 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。待办：R3/R5 写明这是「局部深度」的定义效应；B6 可选加检查（深度跳变时同时看价格/tick 位移） |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
 | 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
 
