@@ -25,7 +25,7 @@
 |---|---|---|---|
 | **C1** | `SignalLedger.sol`（commitSignal / commitTrial / settle / trialIndex） | ✅ 完成 | 26 项行为测试全通过（§3.1） |
 | **C2** | Foundry 不变量测试 + fuzz | ✅ 完成（代码就绪） | 需在有 Foundry 的机器上 `forge test`（§5.3） |
-| **C3** | Sepolia 部署脚本 + 验证 + 记录表 | 🟡 脚本完成，**未部署** | 缺私钥与测试币，见 `docs/sepolia_deployment.md` |
+| **C3** | Sepolia 部署脚本 + 验证 + 记录表 | 🟡 **已部署**（11-17），Etherscan 源码验证未做 | 地址与区块见 `docs/sepolia_deployment.md` |
 | **C4** | 事件索引器 | ✅ 完成 | 从 deploy block 起可重建全部事件 |
 | **C5** | 验证器 L0–L3 + 失败分类 + JSON 报告 | ✅ 完成 | 正常样本全绿，10 类故障全部精确归因 |
 | **C6** | 故障注入测试集 | ✅ 完成 | 10/10 代码+层级命中（§3.2） |

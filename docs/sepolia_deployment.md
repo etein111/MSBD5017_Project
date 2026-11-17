@@ -1,10 +1,11 @@
 # Sepolia deployment record (C3)
 
-> **Status: not deployed yet.** This file is the record *sheet*, pre-filled with the
-> exact commands. It stays empty until someone runs them with a funded key, and the
-> report must not cite an address that is not written here. Everything downstream
-> (`--address`, `--deploy-block`) depends on the two rows below, so fill them in the
-> same hour you deploy.
+> **Status: deployed 2026-11-17 (UTC 09:45–09:46).** Both ledgers are on Sepolia
+> (chain id 11155111) and their parameters were read back from chain (see
+> *On-chain check* below). Source is **not yet verified on Etherscan** and the
+> first-commitment smoke test is **not done yet**. The report must not cite an
+> address that is not written here. Everything downstream (`--address`,
+> `--deploy-block`) depends on the two tables below.
 
 ## What gets deployed, and why two of them
 
@@ -47,25 +48,65 @@ The script prints `SignalLedger <address>`, `minHorizon`, `maxHorizon`,
 
 | field | value |
 |---|---|
-| address | _fill in_ |
-| deploy block | _fill in_ |
-| deploy tx | _fill in_ |
-| deployer | _fill in_ |
+| address | [`0x0302a0224F9347EBc88124453a80EB7898B3aC93`](https://sepolia.etherscan.io/address/0x0302a0224F9347EBc88124453a80EB7898B3aC93) |
+| deploy block | `12153592` |
+| deploy tx | [`0x985e2c619dee841a445f27dd6af5db9593048c2981a7c8c1272eaae50bc2bddf`](https://sepolia.etherscan.io/tx/0x985e2c619dee841a445f27dd6af5db9593048c2981a7c8c1272eaae50bc2bddf) |
+| deployer | `0x8703Add845987738A745817f286a387105Bc1471` |
 | `minHorizon` / `maxHorizon` | 100 / 216000 |
-| Etherscan source verified | _yes / no_ |
+| Etherscan source verified | no (not yet) |
 | constructor args | `100, 216000, false` |
 
 ### Live ledger (`requireCommitBeforeEntry = true`)
 
 | field | value |
 |---|---|
-| address | _fill in_ |
-| deploy block | _fill in_ |
-| deploy tx | _fill in_ |
-| deployer | _fill in_ |
+| address | [`0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`](https://sepolia.etherscan.io/address/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17) |
+| deploy block | `12153590` |
+| deploy tx | [`0xfbec949203000f560d63d157ff70962b3627f4468ca6903dcd007c39353b68c0`](https://sepolia.etherscan.io/tx/0xfbec949203000f560d63d157ff70962b3627f4468ca6903dcd007c39353b68c0) |
+| deployer | `0x8703Add845987738A745817f286a387105Bc1471` |
 | `minHorizon` / `maxHorizon` | 100 / 216000 |
-| Etherscan source verified | _yes / no_ |
+| Etherscan source verified | no (not yet) |
 | constructor args | `100, 216000, true` |
+
+### How this deployment was run
+
+- Deployer `0x8703…1471` is a throwaway key created for this purpose, funded with
+  0.05 Sepolia ETH from the Google Cloud Web3 faucet. The key is kept outside the
+  repository and is not shared.
+- Foundry 1.9.0, solc 0.8.26 (`via_ir`, 200 runs). Before broadcasting, `forge test`
+  passed (21/21, including the invariant suite) and both deployments were dry-run.
+- Order: live ledger first (deployer nonce 0), then replay ledger (nonce 1).
+  Gas used 6,562,580 and 6,562,568; total cost ≈ 0.0005 Sepolia ETH.
+- RPC: public `https://ethereum-sepolia-rpc.publicnode.com`; no Etherscan key was set,
+  so `--verify` was not passed.
+- Foundry's own records are committed under
+  `contracts/broadcast/Deploy.s.sol/11155111/` (transactions and receipts, no keys).
+- The `block` value the script prints is the block it *simulated* against
+  (12153588 / 12153590); the deploy blocks above are the ones from the receipts.
+  Use the receipt blocks as `--deploy-block`.
+
+### On-chain check (read back 2026-11-17)
+
+| | live ledger | replay ledger |
+|---|---|---|
+| deployed code size | 4107 bytes | 4107 bytes |
+| `minHorizon()` | 100 | 100 |
+| `maxHorizon()` | 216000 | 216000 |
+| `requireCommitBeforeEntry()` | `true` | `false` |
+| receipt status | success | success |
+
+Reproduce with:
+
+```bash
+cast call <address> "requireCommitBeforeEntry()(bool)" --rpc-url "$SEPOLIA_RPC_URL"
+```
+
+### Still to do
+
+1. **Etherscan source verification** for both addresses (needs an Etherscan API key):
+   `forge verify-contract <address> src/SignalLedger.sol:SignalLedger --chain sepolia
+   --constructor-args $(cast abi-encode "constructor(uint64,uint64,bool)" 100 216000 <true|false>)`.
+2. **First commitment smoke test** on the live ledger (table below).
 
 ### First commitment (smoke test)
 
