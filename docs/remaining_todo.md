@@ -13,9 +13,10 @@
 
 ## 0. 一句话现状
 
-三条线的代码本体都已完成并合入 main；A 线的 I1 编排器在分支
-`ychuan/i1-orchestrator`（未合入）。**剩下的全部是「联调 + 真跑 + 写数字」**，
-关键路径是 **Sepolia 部署 → I3 实盘**，以及 **I1 合入 → I2 回放**。
+三条线的代码本体都已完成；I1 已合入 main 并由叶川跑过 rule/LLM 两版；Sepolia 两份
+合约已部署（11-17）。**张沛这条线（I2/I4/I5/R1/R4）的实跑与数字已于 11-17 完成**，
+剩下的是 Etherscan 源码验证（缺 key）与 I3 实盘的链上冒烟（持钥人）。逐行状态见 §2、
+§8，张沛本人的剩余清单见 §9。
 
 ## 1. 时间点（今天 11-15）
 
@@ -35,7 +36,7 @@
 | 1 | 把 `ychuan/i1-orchestrator` 合入 main | ✅ **已合并**（PR #2 → `c7ff78a`） | 跨线改动 `verifier/levels.py` 已进 main，请张沛合并后复核 |
 | 2 | 用 **rule 源**跑一版 I1 真实回放（CPU，无 GPU） | ✅ 已完成 | IS+OOS 共 104 信号/配置（B/C），C 从 B 复用；见 impl_log §5.9 |
 | 3 | 用 **LLM 源**跑一版 I1（vLLM + guided JSON），带打点 | ✅ 已完成 | 作业 782414：真实 IS 数据 + Qwen2.5-7B，1 个信号，`verdict=complete`；打点在 `runs/i1-gpu-demo/` |
-| 4 | 把 I1 产物交给 I2（张沛） | ⬜ | 第 2/3 项完成后立即交接 |
+| 4 | 把 I1 产物交给 I2（张沛） | ✅ 不再需要 | 张沛 11-17 直接从 B7 公开数据集重跑 I1 回放（`scripts/i1_replay_all.py`），B/C 各 104，无需等待 SuperPOD 产物 |
 | 5 | R5 填数字（`«TBD»` 单元格） | ⬜ | 等 I2/I3 结果 |
 | 6 | A8 表达力测量 | ⬜（可砍） | 3 周裁剪项，有余量再做 |
 
@@ -53,13 +54,13 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | 🟡 已部署，待源码验证 | 11-17 由张歆洁代部署：live `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`（块 12153590）、replay `0x0302a0224F9347EBc88124453a80EB7898B3aC93`（块 12153592），已读链核对。剩 Etherscan 源码验证 + 首笔冒烟承诺；见 `docs/sepolia_deployment.md` 与 `docs/sepolia_handoff.md` |
+| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | 🟡 部署完成；仅剩 Etherscan 源码验证（缺 API key） | 11-17 由张歆洁代部署：live `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`（块 12153590）、replay `0x0302a0224F9347EBc88124453a80EB7898B3aC93`（块 12153592），已读链核对。源码验证命令已写在 `docs/sepolia_deployment.md`；首笔冒烟承诺按 `docs/sepolia_handoff.md` §4 归张歆洁（她用持钥钱包） |
 | 2 | `forge test` 复跑（C2，可选） | ✅ 完成 | 11-17 部署前 `forge test` 21/21（含 invariant）；本地 solc+EVM 26 条等价断言也复跑通过 |
-| 3 | **I2 历史回放**（≥100 信号/配置，IS/OOS 分开） | 🟡 全量运行中（11-17 晚） | B/C 各 104，rule 源；结果进 `eval/results/replay/` |
-| 4 | I2 抽样规模决策（`--max-envelopes`） | ✅ 已定（11-17） | 回放=0（全量，2,894/信号，内存录像）；C7 真数据 spot check=64/信号并标 `sampled: true` |
+| 3 | **I2 历史回放**（≥100 信号/配置，IS/OOS 分开） | ✅ 完成（11-17） | B/C 各 104，rule 源；C 的 `V_complete=1.000`，B vs C 差 0.000；结果进 `eval/results/replay/` |
+| 4 | I2 抽样规模决策（`--max-envelopes`） | ✅ 已定（11-17） | 回放=0（全量，2,894/信号，内存录像）；C7 真数据 spot check=16/信号并标 `sampled: true` |
 | 5 | I4 用真实数据重跑泄漏注入 | ✅ 完成（11-17） | 真 bundle + B7 数据：检出率 1.000、误报率 0.000（`eval/results/leakage/injection.json`） |
 | 6 | C7 / I5 干净机器复现 + 签字 | ✅ 完成（11-17） | fresh clone + 新 venv，12 信号 × 16/2,894 envelope，Flashbots(块头)+dRPC(重取)：12/12 `complete`、9.1 分钟。见 `docs/reproduction_report.md`（含"非真实 Sepolia 承诺、同一台物理机"的限制） |
-| 7 | R1 引言 / R4 实验章节填真数字 | 🟡 等 I2 数字 | 口径要改：A 未跑；大规模回放是 rule 源 |
+| 7 | R1 引言 / R4 实验章节填真数字 | ✅ 完成（11-17） | R4 已填 E1–E4 真数字；R1/R4 均写明“A 未跑、大规模回放是 rule 源” |
 | 8 | C10 Dashboard | ⬜（可砍） | 额外设计 |
 
 ## 3. 阻塞项（必须有人动手）
@@ -106,10 +107,10 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 3 | **trialIndex 每个进程从 1 重置** | `trial_index=1`（`RecordingSubmitter(start_index=1)`） | DSR 的 `N` 跨 run 不可审计 | 叶川 + 张沛 | 回放用持久化计数器或按 `(config, cutoff, asset)` 派生；实盘用链上 `trialIndex` |
 | 4 | **失败的 LLM 调用不计入 trial** | 每次调用是一次试验，但只有成功出记录才 +1 | `N` 被低估，deflation 偏乐观 | 张沛 + 叶川 | 回放已有持久 `trials.json`（失败也占号）；链上 `commitTrial` 要等 I3 首笔实盘（合约已支持） |
 | 5 | **L1 每条 envelope 产生 2 条 check** | `15_verification.json` 833 KB / 5,820 条；2,894×2 | 5.5 万 envelope 的真实窗口会生成 11 万条，报告不可读 | 张沛 | ✅ 11-17 已修：按失败类别聚合，成功折叠成一条，失败保留类别+计数+最多 3 例（`track_c_handover.md` §11.3） |
-| 6 | **`same_capture=true`** | `15_verification.json` notes | L1 不是独立证据 | 张沛 | ✅ 11-17 C7 用两个真实主网 provider（blastapi + dRPC）跑通；回放仍标 `same_capture=true`，两者分开报告 |
+| 6 | **`same_capture=true`** | `15_verification.json` notes | L1 不是独立证据 | 张沛 | ✅ 11-17 C7 干净环境用两家真实 provider（Flashbots 块头 + dRPC 重取）跑通 12 信号；回放仍标 `same_capture=true`，两者分开报告。载荷重取的 provider 与抓取同 family，已在 I5 报告中写明 |
 | 7 | **`confidence` 跨模板不可比** | 结果 0.0153 = `|0.025317−0.01| / max(0.01,1)` | 报告里像"把握很小"；z-score 模板的分母又是 θ 本身 | 叶川 | 改成相对余量 `|lhs−rhs|/|rhs|`，或在定义里写明它只做模板内比较 |
 | 8 | **首次模型调用 7.85 s（含 CUDA graph 捕获）** | `07_model_response.json` | 直接拿它算 E3 延迟会偏高 | 叶川 | 跑批前发一条 warmup，统计时剔除 |
-| 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | I2 统计 θ 与默认值重合率、跨 cutoff 分布 |
+| 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | ⬜ 未做：I2 的 104 个决策是 rule 源（θ 来自冻结规则参数），统计它不能回答“模型是否锚定默认 θ”；只有 1 个 LLM 信号，n=1 没有分布可言。要么用 LLM 回放重跑，要么在报告里写成未测（R4 已按未测写） |
 | 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | 把 bundle 发布到 GitHub release/IPFS 后用公开 URI 重跑承诺 |
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | 用 `LedgerSubmitter` 返回的真实地址 |
 | 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。待办：R3/R5 写明这是「局部深度」的定义效应；B6 可选加检查（深度跳变时同时看价格/tick 位移） |
@@ -131,11 +132,11 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | C3 部署 | ✅ 两份 `SignalLedger` 已上 Sepolia，地址见 `sepolia_deployment.md`；张沛独立读链复核参数与 code size |
 | 跨链区块号 | ✅ L0 改时间戳比较（§4 第 8 条）；合约两条恒真写入信任假设 |
 | L1 聚合 | ✅ 55k 窗口不再产出 11 万行；失败类别与计数保留 |
-| I2 | 🟡 B/C 各 104 信号全量回放（rule 源），`eval/results/replay/` |
+| I2 | ✅ B/C 各 104 信号全量回放（rule 源），`eval/results/replay/` |
 | I4 | ✅ 真数据正对照：检出率 1.000、误报率 0.000 |
-| I5/C7 | 🟡 混合模式（真双 provider + replay settlement）跑通；干净环境复现与签字待补 |
-| R1/R4 | 🟡 数字待填；**A 未跑、大回放是 rule 源**这两条必须写进报告口径 |
-| 仍缺 | Etherscan API key（源码验证）、I3 首笔真实承诺（张歆洁）、A 的 LLM 回放（GPU 预算，已决定不跑） |
+| I5/C7 | ✅ 干净环境 12 信号、双 provider、16/2,894 抽样：12/12 complete，9.1 min，已签字 |
+| R1/R4 | ✅ 真数字已填；**A 未跑、大回放是 rule 源**已写进 R1 §1.4 / R4 §5.1–§5.6 |
+| 仍缺（见 §9） | Etherscan API key（源码验证）、I3 首笔真实承诺（张歆洁）、A 的 LLM 回放（已决定不跑） |
 
 ## 6. 可选扩展（时间有余再做，不阻塞交付）
 
@@ -146,4 +147,21 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | C10 Dashboard | 张沛 | 五页展示 |
 | I6 敏感性与稳健性 | 三人 | 换 horizon / 资产 / 复杂度预算 |
 | `forge test` CI 复跑 | 张沛 | 有 Foundry 的机器或 CI 上跑一次；等价断言已完成 |
-| L2 从 envelope 重建指标表 | 张沛 | 比「用已承诺的表」更强，需 B 线解码器接入 |
+| L2 从 envelope 重建指标表 | 张沛 | 比「用已承诺的表」更强，需 B 线解码器接入（11-17 未做） |
+
+## 9. 张沛的剩余清单（2026-11-17 22:50 核对）
+
+按 `remaining_todo.md` 逐行核对后，**真正还没做的只有下面 5 条**；前两条有外部依赖，
+后三条是可砍的加分项。
+
+| # | 事项 | 状态 | 卡在什么 / 需要谁 | 预计 |
+|---|---|---|---|---|
+| 1 | **C3 的 Etherscan 源码验证**（§2-1） | ⬜ | 需要 **Etherscan API key**（免费，1 分钟注册）；拿到后跑 `forge verify-contract` 或我的 standard-json 脚本 | ~10 分钟 |
+| 2 | **I3 首笔真实承诺 + 端到端验证**（§2-1 的“冒烟”部分） | ⬜ | 需要**持 live ledger 私钥的人**（张歆洁）先发一笔；之后我用 `verifier.cli index/verify` 真链验证并把结果填进 `sepolia_deployment.md` | 等她发；我 10 分钟 |
+| 3 | §7-4 链上 `commitTrial`（失败试验上链） | 🟡 链下已解决 | 链上部分只能等 I3 实盘有交易时接（合约已支持 `commitTrial`，提交器还没调用） | I3 之后 |
+| 4 | §7-9 θ 锚定分析 | ⬜ 未测 | I2 是 rule 源、LLM 只有 n=1，统计没有意义；已在 R4 写成 untested | 只有重跑 LLM 回放才有意义 |
+| 5 | §6 可选扩展：C10 Dashboard、L2 从 envelope 重建指标表、I6 敏感性 | ⬜ 未做 | 3 周计划的裁剪项，报告已写 not attempted | 各 1–2 天 |
+
+**已经销项、不用再管的：** C2 forge test（21/21）、C3 部署与地址记录、跨链 L0
+（§4-8）、L1 聚合（§7-5）、双 provider（§7-6）、I2 回放、抽样规模决策、I4 真数据、
+I5/C7 干净环境复现、R1/R4 真数字、文件摘要双约定复核（§4-7）。
