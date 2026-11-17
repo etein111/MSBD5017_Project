@@ -44,7 +44,15 @@ def settlement_hash(block: int) -> str:
     return sha256_hex(f"i1-replay-settlement:{block}".encode())
 
 
-def build_commitments(runs: Path, *, config: str, window: str, assets: set[str] | None):
+def build_commitments(
+    runs: Path,
+    *,
+    config: str,
+    window: str,
+    assets: set[str] | None,
+    per_window: int = 0,
+    stride: int = 1,
+):
     records = [
         json.loads(path.read_text("utf-8")) for path in sorted((runs / config).glob("*.json"))
     ]
@@ -55,6 +63,15 @@ def build_commitments(runs: Path, *, config: str, window: str, assets: set[str] 
         if assets and record["asset"] not in assets:
             continue
         selected.append(record)
+    if per_window:
+        # Spread the spot check across each window instead of taking the first N
+        # (the first N are all adjacent cutoffs). ``stride`` is applied before the
+        # cap, so the sample covers the whole quarter.
+        spread: list[dict] = []
+        for name in ("IS", "OOS", "live"):
+            bucket = [record for record in selected if record["window"] == name]
+            spread.extend(bucket[:: max(stride, 1)][:per_window])
+        selected = spread
     if not selected:
         raise SystemExit(f"no {config} records under {runs / config}")
 
@@ -103,6 +120,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--asset", action="append", choices=("WETH", "WBTC"))
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument(
+        "--per-window",
+        type=int,
+        default=0,
+        help="take at most N signals per window (spread with --stride); 0 = all",
+    )
+    parser.add_argument(
+        "--stride",
+        type=int,
+        default=1,
+        help="take every Nth record of a window before --per-window",
+    )
+    parser.add_argument(
         "--index-at",
         type=Path,
         default=None,
@@ -112,7 +141,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     assets = set(args.asset) if args.asset else None
     commitments, index, records = build_commitments(
-        args.runs, config=args.config, window=args.window, assets=assets
+        args.runs,
+        config=args.config,
+        window=args.window,
+        assets=assets,
+        per_window=args.per_window,
+        stride=args.stride,
     )
     if args.limit:
         keep = {record["signal_id"] for record in records[: args.limit]}

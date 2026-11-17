@@ -8,7 +8,7 @@
 
 | Level | What is checked | What it **proves** | What it still **relies on** |
 |---|---|---|---|
-| **L0 temporal** | The cutoff block exists on the data chain and its hash matches the commitment; the commitment landed at least `finality_depth` blocks later; `cutoff < entry < horizon_end`; the commitment landed before `horizon_end`; the horizon is inside the policy bounds. | The declared input time **precedes** the commitment, and the commitment precedes the moment the outcome became observable. This is the only claim the chain itself attests. | Sepolia/mainnet block timestamps and finality are what they claim; the block that carried the event is not reorganised (bounded by `finality_depth`); the *deployed contract* enforces the same bounds the verifier checks. |
+| **L0 temporal** | The cutoff block exists on the data chain and its hash matches the commitment; the commitment is at least `finality_depth` later; `cutoff < entry < horizon_end`; the commitment landed before `horizon_end`; the horizon is inside the policy bounds. When the commitment is on a **different chain** from the cutoff (Sepolia vs mainnet), the two ordering checks compare block *timestamps* instead of heights, using the 12 s slot time to convert the policy depth into a duration. | The declared input time **precedes** the commitment, and the commitment precedes the moment the outcome became observable. This is the only claim the chain itself attests. | Sepolia/mainnet block timestamps are accurate UTC and not skewed by more than the policy allows; the block that carried the event is not reorganised (bounded by `finality_depth`); the *deployed contract* enforces the same bounds — which it can only do on one chain (see the cross-chain assumption below). |
 | **L1 data integrity** | Every file listed in the manifest hashes to its declared digest; every envelope re-fetches, on an **independent** provider, to the same response bytes; the envelope's block hash and timestamp match the canonical header; no envelope reads past the manifest's cutoff; the recomputed `dataset_root` equals the one committed on-chain. | The committed dataset **is** the chain's history at the declared height, and nothing in it was read after the cutoff. | The manifest is retrievable (content-addressed but not itself committed — see below); at least one honest RPC answers; the second provider is genuinely independent of the first. |
 | **L2 pipeline replay** | `planHash` matches the committed value; `codeHash` names an executor this verifier actually has; the plan's cutoff, horizon and asset bind to the commitment; `execute(plan, table, version)` reproduces the decision from the committed table. | The signal is the **deterministic output** of the stated plan on the stated table. | The executor source for that `codeHash` is the code that ran (a malicious operator could commit a hash of code they did not run — the hash only makes *comparison* possible); the metrics table is the dataset-derived one (see the note below). |
 | **L3 signal consistency** | `signalId` matches and re-derives from the commitment's own fields; `signalHash` matches the record; every decision-bearing field agrees with the commitment and with the replay (direction, status, confidence, evidence). | The published record **was not swapped** after the fact, and the contract's packed encoding agrees with the off-chain reference implementation. | L0–L2 hold. Nothing about whether the signal is any good. |
@@ -65,13 +65,31 @@ one recording twice; the report says `same_capture=true` in that case. The
 independence claim is only as good as the two endpoints actually used, and C7 is
 what makes it real.
 
+**Blocks are not comparable across chains, and the contract's live check is inert.**
+The data lives on mainnet (height ~26.4M in 2026) and the ledger on Sepolia
+(~12.1M). `SignalLedger.commitSignal` compares `block.number` with `entryBlock` and
+`horizonEndBlock`, which are mainnet heights: on Sepolia those comparisons are
+always true, so on-chain `COMMITTED_AFTER_ENTRY` proves nothing for a cross-chain
+commitment. The verifier therefore checks the timeline with block **timestamps**
+(L0, above), and the live submitter (`verifier/submitter.py`) refuses to send once
+the mainnet head has reached the entry block, recording both heads in its receipt.
+The `commit <= entry` claim is thus an *off-chain, auditable* check plus a
+timestamp bound — not a contract-enforced one. This is a limit of the frozen ABI,
+not an implementation shortcut, and the report must state it.
+
+**L1 is a per-class summary, not a per-file dump.** A 55k-envelope dataset used to
+produce two report lines per envelope. The verifier now reports one aggregate pass
+(`l1.envelopes_verified`) and, per failure class, a count plus at most three
+examples. Nothing is dropped from the *decision*: every failure still names its
+class and the first failing envelope, and `integrity.*` still carries the counts.
+
 ## What an attacker who controls the operator can still do
 
 | Attack | Caught? | Why |
 |---|---|---|
 | Commit a dataset, then serve different data | Yes (L1) | Digests are recomputed from the bytes the verifier fetches. |
 | Use after-cutoff data and claim an earlier cutoff | Yes (L1) | Every envelope names a block; a read past the cutoff is `PIT_VIOLATION`. |
-| Commit after seeing the outcome, then backdate | Yes (L0) | `commit_block < horizon_end` is checked against the chain, and live mode additionally requires `commit_block <= entry_block`. |
+| Commit after seeing the outcome, then backdate | Yes (L0) | `commit < horizon_end` is checked against the chain's timestamps; the live submitter additionally refuses to send after the mainnet head reaches `entry`, though for a cross-chain commitment that bound is off-chain (see the cross-chain assumption). |
 | Swap the signal record | Yes (L3) | `signalHash` and the re-derived `signalId` both break. |
 | Run different code than the committed `codeHash` | **Partly** | The verifier can only compare against the code it has; the hash makes the claim *checkable*, not *enforced*. |
 | Commit a plan the model did not produce | **No** | There is no signature from the model, and its output is not reproducible. This is the L2 boundary and is stated as such. |

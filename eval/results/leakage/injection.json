@@ -7,37 +7,48 @@
       "expected": "clean",
       "failure_code": null,
       "false_positive": false,
+      "leaked_block": null,
+      "leaked_path": null,
       "verdict": "complete"
     },
     {
       "caught": true,
       "delta_blocks": 3600,
-      "detail": "eth_call read block 23103600 > cutoff 23100000",
+      "detail": "1 envelope check(s) failed with PIT_VIOLATION; first: eth_call read block 18262865 > cutoff 18259265",
       "expected": "PIT_VIOLATION",
       "failure_code": "PIT_VIOLATION",
       "false_positive": null,
+      "leaked_block": 18262865,
+      "leaked_path": "envelopes/leak-018262865.json",
       "verdict": "failed"
     },
     {
       "caught": true,
       "delta_blocks": 21600,
-      "detail": "eth_call read block 23121600 > cutoff 23100000",
+      "detail": "1 envelope check(s) failed with PIT_VIOLATION; first: eth_call read block 18280865 > cutoff 18259265",
       "expected": "PIT_VIOLATION",
       "failure_code": "PIT_VIOLATION",
       "false_positive": null,
+      "leaked_block": 18280865,
+      "leaked_path": "envelopes/leak-018280865.json",
       "verdict": "failed"
     },
     {
       "caught": true,
       "delta_blocks": 43200,
-      "detail": "eth_call read block 23143200 > cutoff 23100000",
+      "detail": "1 envelope check(s) failed with PIT_VIOLATION; first: eth_call read block 18302465 > cutoff 18259265",
       "expected": "PIT_VIOLATION",
       "failure_code": "PIT_VIOLATION",
       "false_positive": null,
+      "leaked_block": 18302465,
+      "leaked_path": "envelopes/leak-018302465.json",
       "verdict": "failed"
     }
   ],
   "claim": "the verifier catches an after-cutoff read at every injected level, and does not flag the clean control",
+  "cutoff_block": 18259265,
+  "dataset_id": "weth-wbtc-is-v1-c18259265",
+  "dataset_root": "0xfde109bf6dd7aeda98c13789574401403f6451215a2fd8fb9e01f3539080bdc0",
   "deltas": [
     0,
     3600,
@@ -46,5 +57,9 @@
   ],
   "detection_rate": 1.0,
   "false_positive_rate": 0.0,
-  "schema_version": "e4-injection/1.0"
+  "max_envelopes": 0,
+  "run_record": "E:\\project\\MSBD5017_Project-main\\v2\\runs\\replay-final\\C\\reuse-C-weth-wbtc-is-v1-c18259265-WBTC.json",
+  "schema_version": "e4-injection/1.0",
+  "source": "E:\\project\\MSBD5017_Project-main\\v2\\runs\\replay-final\\bundles\\C\\reuse-C-weth-wbtc-is-v1-c18259265-WBTC",
+  "synthetic": false
 }

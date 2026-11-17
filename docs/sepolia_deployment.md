@@ -101,11 +101,20 @@ Reproduce with:
 cast call <address> "requireCommitBeforeEntry()(bool)" --rpc-url "$SEPOLIA_RPC_URL"
 ```
 
+**Independent re-check (2026-11-17, Zhang Pei).** Read back from
+`https://ethereum-sepolia-rpc.publicnode.com` at head `12,154,681` without the deployer's
+machine or key: both addresses have 4,107 bytes of code, `minHorizon()=100`,
+`maxHorizon()=216000`, and `requireCommitBeforeEntry()` is `true` / `false` as recorded
+above. The two-address split is therefore verified from the chain, not only from the
+deployment log.
+
 ### Still to do
 
 1. **Etherscan source verification** for both addresses (needs an Etherscan API key):
    `forge verify-contract <address> src/SignalLedger.sol:SignalLedger --chain sepolia
    --constructor-args $(cast abi-encode "constructor(uint64,uint64,bool)" 100 216000 <true|false>)`.
+   Without a key the source is not visible in a block explorer; this affects readability,
+   not the contract's behaviour or any verifier check.
 2. **First commitment smoke test** on the live ledger (table below).
 
 ### First commitment (smoke test)

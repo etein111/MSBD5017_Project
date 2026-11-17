@@ -31,8 +31,14 @@ eval/results/
 | what | command |
 |---|---|
 | example (synthetic) | `python scripts/make_example_records.py && python -m eval.replay --runs eval/results/example/runs --out eval/results/example --synthetic` |
-| real replay (I2) | `python -m eval.replay --runs runs/replay --out eval/results/replay` |
-| E4 injection | `python -c "from eval.injection import run_injection; ..."` or the runner under `eval/` |
+| real replay (I2) | `python -m eval.replay --runs runs/replay-final --out eval/results/replay` |
+| E4 injection, synthetic | `python -m eval.injection --synthetic` |
+| E4 injection, real bundle | `python -m eval.injection --bundle runs/replay-final/bundles/C/<run_id> --dataset runs/b1/is-dataset-v1 --out eval/results/leakage/injection.json` |
+
+`leakage/injection.json` is the **real-bundle** measurement: a committed replay bundle
+plus one envelope actually read past its cutoff from the published B7 dataset. It
+carries `"synthetic": false` and names the bundle and dataset it came from. The
+synthetic ladder still exists for unit tests and is not a result.
 
 `runs/` is gitignored: the raw run directories are large and belong on the machine
 that produced them. What is committed is the *summary*, plus the seeds and the exact

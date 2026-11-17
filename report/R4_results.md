@@ -29,9 +29,20 @@ artifacts, committed on-chain — because `produce()` never reads the anchoring 
 C are the same computation, so B vs C isolates anchoring. **L**: PIT deliberately
 disabled, committed, so the verifier has a known-dirty input.
 
+**What produced the plans in the replay.** The 104-signal replay uses the frozen
+two-condition **rule source** (`RuleSource`, the B10 baseline), not the 7B model: a GPU
+replay of 104 LLM calls was outside the compute budget. The rule emits a typed
+`SignalPlan` and passes through the same executor, commitment and verifier, so E1 and E3
+measure the *pipeline*; E2's IS/OOS gap is a rule-selection effect and **not** a
+model-leakage signature. The one real LLM signal that exists end to end (Qwen2.5-7B-Instruct,
+IS cutoff 18,259,265) is reported on its own: verdict `complete`, L0–L3 green. Every
+claim below that needs an LLM at scale is marked untested rather than extrapolated.
+
 **A vs B is confounded**, and we state it: the difference mixes the output contract with
 PIT enforcement. A' (output contract only) was cut from the three-week plan, so the
 decomposition is missing; the clean comparisons we do have are B vs C and B vs L.
+Config A itself was **not run at scale** (each of its 104 signals needs a live LLM call,
+and the GPU budget covered one), so the A row is reported as not measured.
 
 **Windows.** In-sample 2023 Q4 (inside the model's training era by the vendor's
 documented cutoff of "2024"), out-of-sample 2025 Q4 (after it), plus a two-week live
@@ -137,6 +148,12 @@ envelope read at `cutoff + Δ`, fully committed and internally consistent. `Δ =
 clean control: no leak, and the verdict must stay `complete`. This is a measurement of
 the verifier, so it does not depend on market data and is **final**.
 
+The run below is the **real-bundle** variant: it starts from a committed replay bundle
+(`weth-wbtc-is-v1-c18259265`, cutoff 18,259,265) and appends an envelope that was
+actually read, `Δ` blocks later, from the published B7 dataset. The manifest root,
+`signal_id`, `signal_hash` and commitment are then rebuilt over the tampered dataset, so
+the only defect left is the timeline — not an inconsistent digest.
+
 | Δ (blocks) | ≈ wall-clock | expected | verdict | failure code | caught |
 |---|---|---|---|---|---|
 | 0 (control) | — | clean | `complete` | — | false-positive: **no** |
@@ -146,21 +163,22 @@ the verifier, so it does not depend on market data and is **final**.
 
 **Detection rate 1.000, false-positive rate 0.000** across the ladder above.
 
-*Source:* `eval/results/leakage/injection.json`; reproduce with
-`from eval.injection import run_injection; run_injection("runs/e4")`.
+*Source:* `eval/results/leakage/injection.json` (`"synthetic": false`); reproduce with
+`python -m eval.injection --bundle runs/replay-final/bundles/C/<run_id> --dataset runs/b1/is-dataset-v1 --out eval/results/leakage/injection.json`.
 
 Three remarks, because the number alone would be too easy to over-read:
 
-1. The leak is caught at L1 (`l1.envelope_after_cutoff`), not by inspecting the manifest's
-   declared cutoff, because the manifest's cutoff is *correct*. The only thing wrong is
-   one envelope's `block_number`, which is why per-answer provenance is load-bearing.
+1. The leak is caught at L1 (`l1.envelope_pit_violation`), not by inspecting the
+   manifest's declared cutoff, because the manifest's cutoff is *correct*. The only thing
+   wrong is one envelope's `block_number`, which is why per-answer provenance is
+   load-bearing.
 2. A leak of a single window is still a leak: detection does not depend on Δ being large.
 3. This measures **detection**, not the *effect* of leakage on returns. The latter is
-   H4's second half (`L`'s IS performance exceeding `B`'s) and needs the replay runs:
-   «TBD».
+   H4's second half (`L`'s IS performance exceeding `B`'s); it is **not measured** here,
+   because the replay's decisions come from the deterministic rule source, which cannot
+   be made to "see the future" by adding an envelope it never reads.
 
-**H4**: violations detected 100%, and L's IS performance > B's. First half confirmed;
-second half «TBD».
+**H4**: violations detected 100% (real bundle); the return effect of leakage is untested.
 
 ## 5.6 Threats to validity, in one table
 

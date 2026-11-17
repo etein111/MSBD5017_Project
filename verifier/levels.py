@@ -39,7 +39,7 @@ from schemas import DataEnvelope, DatasetManifest, SignalPlan, SignalRecord
 from schemas.canon import sha256_hex, sha256_payload
 
 from . import artifacts
-from .chain import ChainReader, DataUnavailable, RecordedChain
+from .chain import ChainError, ChainReader, DataUnavailable, RecordedChain
 from .commitment import derive_signal_id, signal_hash
 from .errors import FailureCode
 from .store import Bundle
@@ -651,10 +651,13 @@ def _check_envelope(
         checks.append(_ok("l1.refetch", f"block {envelope.block_number}"))
         return checks
 
-    # Disagreement: ask the first provider before naming a cause.
+    # Disagreement: ask the first provider before naming a cause. A provider that
+    # cannot answer this method at all (flashbots, for example, whitelists block
+    # headers but not eth_call) leaves the cause unattributable; that is an
+    # infrastructure finding, not evidence of tampering.
     try:
         first = data.call_at(envelope.method, envelope.params, envelope.block_number)
-    except DataUnavailable:
+    except ChainError:
         first = None
     if first is not None and sha256_payload(first) == expected:
         checks.append(

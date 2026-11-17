@@ -1,0 +1,173 @@
+{
+  "comparisons": [
+    {
+      "baseline_hit_rate": 0.696969696969697,
+      "baseline_mean_forward_return": "-0.003015071057852363149863405291",
+      "baseline_signals": 104,
+      "comparison": "B vs C",
+      "delta": 0.0,
+      "expected_delta": 0.0,
+      "treatment_hit_rate": 0.696969696969697,
+      "treatment_mean_forward_return": "-0.003015071057852363149863405291",
+      "treatment_signals": 104,
+      "verdict": "pure anchoring comparison: same artifacts, so any delta is a defect"
+    }
+  ],
+  "configs": {
+    "B": {
+      "cost": {
+        "config": "B",
+        "gas": {
+          "per_signal_mean": null,
+          "per_signal_median": null,
+          "signals_measured": 0,
+          "total": 0
+        },
+        "latency": {
+          "blocks_max": null,
+          "blocks_mean": null,
+          "blocks_median": null,
+          "seconds_median": null,
+          "signals_measured": 0
+        },
+        "note": "gas is measured on Sepolia, where it costs nothing; it is a proxy for mainnet cost, not a cash figure",
+        "signals": 104,
+        "trial_count": 104
+      },
+      "leakage": {
+        "config": "B",
+        "gap": {
+          "ci95": [
+            -0.33333333333333337,
+            0.4522058823529411
+          ],
+          "hit_rate": 0.06666666666666665,
+          "note": "descriptive only; causal evidence comes from E4 (injected leakage)"
+        },
+        "is": {
+          "abstentions": 37,
+          "directional": 15,
+          "effective_days": 11,
+          "hit_rate": 0.7333333333333333,
+          "hit_rate_ci95": [
+            0.42857142857142855,
+            1.0
+          ],
+          "mean_forward_return": "0.004611016460649000463649353702",
+          "signals": 52
+        },
+        "oos": {
+          "abstentions": 34,
+          "directional": 18,
+          "effective_days": 11,
+          "hit_rate": 0.6666666666666666,
+          "hit_rate_ci95": [
+            0.38095238095238093,
+            0.9375
+          ],
+          "mean_forward_return": "-0.01064115857635372676337616428",
+          "signals": 52
+        }
+      },
+      "verifiability": {
+        "committed": 0,
+        "committed_but_unverified": 0,
+        "committed_in_time": 0,
+        "config": "B",
+        "failures": {},
+        "funnel": {
+          "committed": 0,
+          "l0_l1_passed": 0,
+          "l0_l3_passed": 0,
+          "signals": 104
+        },
+        "posthoc_note": "not measured: A has no commitment, and mapping free text back onto a SignalPlan is A8, which the 3-week plan cuts",
+        "signals": 104,
+        "v_commit": 0.0,
+        "v_complete": 0.0,
+        "v_partial": 0.0,
+        "v_posthoc": null
+      }
+    },
+    "C": {
+      "cost": {
+        "config": "C",
+        "gas": {
+          "per_signal_mean": 0.0,
+          "per_signal_median": 0.0,
+          "signals_measured": 104,
+          "total": 0
+        },
+        "latency": {
+          "blocks_max": 100,
+          "blocks_mean": 100.0,
+          "blocks_median": 100.0,
+          "seconds_median": 1200.0,
+          "signals_measured": 104
+        },
+        "note": "gas is measured on Sepolia, where it costs nothing; it is a proxy for mainnet cost, not a cash figure",
+        "signals": 104,
+        "trial_count": 104
+      },
+      "leakage": {
+        "config": "C",
+        "gap": {
+          "ci95": [
+            -0.33333333333333337,
+            0.4522058823529411
+          ],
+          "hit_rate": 0.06666666666666665,
+          "note": "descriptive only; causal evidence comes from E4 (injected leakage)"
+        },
+        "is": {
+          "abstentions": 37,
+          "directional": 15,
+          "effective_days": 11,
+          "hit_rate": 0.7333333333333333,
+          "hit_rate_ci95": [
+            0.42857142857142855,
+            1.0
+          ],
+          "mean_forward_return": "0.004611016460649000463649353702",
+          "signals": 52
+        },
+        "oos": {
+          "abstentions": 34,
+          "directional": 18,
+          "effective_days": 11,
+          "hit_rate": 0.6666666666666666,
+          "hit_rate_ci95": [
+            0.38095238095238093,
+            0.9375
+          ],
+          "mean_forward_return": "-0.01064115857635372676337616428",
+          "signals": 52
+        }
+      },
+      "verifiability": {
+        "committed": 104,
+        "committed_but_unverified": 0,
+        "committed_in_time": 104,
+        "config": "C",
+        "failures": {},
+        "funnel": {
+          "committed": 104,
+          "l0_l1_passed": 104,
+          "l0_l3_passed": 104,
+          "signals": 104
+        },
+        "posthoc_note": "not measured: A has no commitment, and mapping free text back onto a SignalPlan is A8, which the 3-week plan cuts",
+        "signals": 104,
+        "v_commit": 1.0,
+        "v_complete": 1.0,
+        "v_partial": 1.0,
+        "v_posthoc": null
+      }
+    }
+  },
+  "n_resamples": 10000,
+  "schema_version": "eval-report/1.0",
+  "seed": 0,
+  "source": "runs\\replay-final",
+  "synthetic": false
+}

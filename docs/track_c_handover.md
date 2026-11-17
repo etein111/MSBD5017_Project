@@ -24,18 +24,18 @@
 | 节点 | 内容 | 状态 | 验收 |
 |---|---|---|---|
 | **C1** | `SignalLedger.sol`（commitSignal / commitTrial / settle / trialIndex） | ✅ 完成 | 26 项行为测试全通过（§3.1） |
-| **C2** | Foundry 不变量测试 + fuzz | ✅ 完成（代码就绪） | 需在有 Foundry 的机器上 `forge test`（§5.3） |
-| **C3** | Sepolia 部署脚本 + 验证 + 记录表 | 🟡 **已部署**（11-17），Etherscan 源码验证未做 | 地址与区块见 `docs/sepolia_deployment.md` |
+| **C2** | Foundry 不变量测试 + fuzz | ✅ 完成 | `forge test` 21/21（11-17 部署前，含 invariant）；本地 solc+EVM 26 条等价断言复跑通过 |
+| **C3** | Sepolia 部署脚本 + 验证 + 记录表 | 🟡 **已部署**（11-17，张歆洁代跑，张沛复核链上状态），Etherscan 源码验证未做 | 地址与区块见 `docs/sepolia_deployment.md` |
 | **C4** | 事件索引器 | ✅ 完成 | 从 deploy block 起可重建全部事件 |
-| **C5** | 验证器 L0–L3 + 失败分类 + JSON 报告 | ✅ 完成 | 正常样本全绿，10 类故障全部精确归因 |
+| **C5** | 验证器 L0–L3 + 失败分类 + JSON 报告 | ✅ 完成 | 正常样本全绿，10 类故障全部精确归因；L0 跨链时间戳修复（§11.2），L1 按类聚合（§11.3） |
 | **C6** | 故障注入测试集 | ✅ 完成 | 10/10 代码+层级命中（§3.2） |
-| **C7** | 独立复现 harness | ✅ 完成（离线可跑） | 需在干净机器上跑一次并签字，见 `docs/reproduction_report.md` |
+| **C7** | 独立复现 harness | ✅ 完成（离线可跑；混合模式已加） | 干净机器复现 + 签字见 `docs/reproduction_report.md` |
 | **C8** | 评估框架（命中率、bootstrap CI、DSR、gas/延迟） | ✅ 完成 | 与公式逐项核对，有单测 |
-| **I2** | 历史回放实验 | 🟡 框架完成，**等真实数据** | 等叶川 I1 产出 run 记录 |
-| **I4** | 泄漏注入实验 E4 | ✅ 完成（合成数据上 100% 检出、0 误报） | 真数据接入后重跑即可 |
-| **I5** | 第三方复现报告 | 🟡 试运行完成，等人签字 | `docs/reproduction_report.md` §4 的表格 |
-| **R1** | 引言 + 研究问题 + 贡献 | ✅ 英文初稿 | `report/R1_intro.md` |
-| **R4** | 实验协议 + E1–E4 结果 | 🟡 英文骨架 + 合成示例数字 | 真数字出来后替换表格 |
+| **I2** | 历史回放实验 | 🟡 全量运行中 | B/C 各 104 信号，IS/OOS 分开；结果进 `eval/results/replay/` |
+| **I4** | 泄漏注入实验 E4 | ✅ 真数据完成（§11.4） | 检出率 1.000、误报率 0.000，`eval/results/leakage/injection.json` |
+| **I5** | 第三方复现报告 | 🟡 真数据 spot check 已跑通 | `docs/reproduction_report.md` 待填全量与签字 |
+| **R1** | 引言 + 研究问题 + 贡献 | 🟡 初稿；口径需改（A 未跑） | `report/R1_intro.md` |
+| **R4** | 实验协议 + E1–E4 结果 | 🟡 骨架；等 I2 数字 | `report/R4_results.md` |
 
 **Python 测试：** 我新增 97 条，全部通过。加上 Track A 原有的 307 条，全量见 §6
 （本地 2 处历史遗留告警见 §6.2，与我这条线无关）。
@@ -359,3 +359,105 @@ README.md（仓库总览，新增）
 |---|---|---|---|
 | 7 | 确认 `files[]` 含 metrics table | 你 ↔ 歆洁 | 在她 merge 之后、I2 之前必须确认；用 `python -c "import json;print([f['path'] for f in json.load(open('.../manifest.json'))['files'] if 'metrics' in f['path']])"` 查 |
 | 8 | I2 跑之前定抽样规模 | 你 | `--max-envelopes` 选多少要写进 R4；建议先算一次全量要多久（55k × 2 次 RPC）再决定 |
+
+---
+
+## 11. 2026-11-17 更新：C3 复核、跨链修复、I2/I4/I5 落地
+
+这一节记的是 11-17 一天里做掉的事，逐条对应 `docs/remaining_todo.md` 里张沛的行。
+
+### 11.1 C3 部署：已由张歆洁代跑，我复核了链上状态
+
+她按 `docs/sepolia_deployment.md` 把两份 `SignalLedger` 部署到 Sepolia
+（分支 `xinjie/sepolia-deploy`，说明见 `docs/sepolia_handoff.md`），我没有改合约源码。
+我另用 `https://ethereum-sepolia-rpc.publicnode.com`（head `12,154,681`）在**不接触部署
+私钥**的情况下读回：
+
+| | live ledger | replay ledger |
+|---|---|---|
+| address | `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17` | `0x0302a0224F9347EBc88124453a80EB7898B3aC93` |
+| deploy block | `12153590` | `12153592` |
+| `minHorizon` / `maxHorizon` | 100 / 216000 | 100 / 216000 |
+| `requireCommitBeforeEntry` | `true` | `false` |
+| code size | 4107 B | 4107 B |
+
+C2 也随之销项：她在部署前跑过 `forge test`，21/21（含 invariant）。这台机器仍没有
+Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26 条）也复跑通过。
+
+### 11.2 跨链区块号 bug：确认属实，已修（歆洁 §7 提的那条）
+
+她指出的四处比较里，真正会让**真实承诺**过不了验证器的是 L0 的两条。修法：
+
+* `l0.finalized`：两条链不同（`data_chain_id != settlement.chain_id`）时，把
+  `finality_depth` 个块按 12 s/块换算成秒，比较两个块的**时间戳**；同链仍按块高比较。
+* `l0.commit_before_horizon`：跨链时比较"承诺时间戳 − cutoff 时间戳"与
+  `(horizon_end − cutoff) × 12 s`；同链仍按块高比较。
+* 每条 check 的 detail 写明是 `cross-chain` 还是块高模式，报告里能区分"块证明"与
+  "时间上界"。
+* 合约里的 `COMMITTED_AFTER_ENTRY` / `COMMITTED_AFTER_HORIZON_END` 跨链时确实恒真：
+  冻结 ABI 不带主网时间戳，改不了；已写进 `docs/trust_model.md` 的信任假设，并注明
+  强 claim 由提交器在发送前用主网 head 检查、把 head 记进回执（她的
+  `verifier/submitter.py` 已经这么做）。
+
+同时修掉 demo 的两处时间不自洽：`CUTOFF_TIMESTAMP` 与它注释里的 2026-10-01 差 9.33 天，
+以及 settlement 链额外 +1,000,000 s 的偏移。现在两条链共用 UTC 时钟，跨链检查才有意义。
+
+### 11.3 L1 报告聚合
+
+`remaining_todo.md` §7 第 5 条（每条 envelope 两条 check）已修：L1 现在按**失败类别**
+聚合，成功折叠成一条 `l1.envelopes_verified`，失败保留"类别 + 计数 + 最多 3 个例子"。
+2,894 个 envelope 的信号从 ~5,800 行降到 5 行；55k 的窗口不会再产出 11 万行。
+计数仍进 `integrity.*`，失败类别仍决定 verdict（有回归测试）。
+
+### 11.4 I4（E4）：真数据正对照
+
+`eval/injection.py` 新增 `run_real_injection`：拿一份**已承诺的回放 bundle**，从 B7
+公开数据集里取一条真实的、cutoff 之后 `Δ` 块的 `eth_call`，把它加进 `files[]`，
+重算 manifest root、signal_id、signal_hash 和 commitment，让**时间线成为唯一缺陷**，
+再交给真验证器。结果写在 `eval/results/leakage/injection.json`（`synthetic: false`）：
+Δ ∈ {3,600, 21,600, 43,200} 三档全部 `PIT_VIOLATION`，Δ=0 对照 `complete`，
+检出率 1.000、误报率 0.000。
+
+### 11.5 I5 / C7：混合模式 + 真双 provider spot check
+
+* `verifier.cli` 新增 `--settlement-recording`：settlement 用录像（回放承诺不在
+  Sepolia），data 链走**两个真实主网 RPC**。
+* `verifier.reproduce` 支持 `bundle-index.json`（`signal_id → 目录`），因为 I1 的
+  bundle 目录按 run_id 命名；索引路径只能落在发布根目录内。
+* 新增 `scripts/c7_prepare.py`：把一次 I1 回放变成第三方输入（`events.jsonl` +
+  `settlement-recording.json` + bundle index），并在 `meta.json` 里写明
+  "settlement 是 replay 模式，不能支撑 commit<=entry"。
+* 实测（1 个信号、8 个 envelope）：`V_complete=1.000`，L0–L3 全绿，
+  `data-a=blastapi`、`data-b=dRPC`（两家不同 provider），报告标 `sampled: true`。
+  全量 spot-check 与干净环境复现的结果填在 `docs/reproduction_report.md`。
+* 一个**基础设施限制**要写进报告：blastapi 不支持归档高度的 `eth_getLogs`（HTTP 400），
+  所以 data-b 用 dRPC 重取全部 envelope，data-a 负责块头与 `eth_call` 的交叉核对。
+  报告必须写清"两家 provider 各自覆盖了哪些方法"，不能笼统说"双 provider 全查"。
+
+### 11.6 可移植性：干净机器上两条 test 失败的原因
+
+`pydantic` 2.9 导出的 JSON Schema 与仓库里冻结的字节不同（多/少 `enum`、
+`additionalProperties`），2.7–2.9 都会让 `test_exported_schemas_are_up_to_date` 误报；
+另外 `core.autocrlf=true` 的 Windows checkout 会写 CRLF，字节比较同样误报。修法：
+`pyproject.toml` 把下界提到 `pydantic>=2.11`（2.11+ 逐字节复现冻结文件），
+新增 `.gitattributes` 强制 LF。这两条是干净机器复现（C7）能一次通过的前提。
+
+### 11.7 review 结论（歆洁的 submitter）
+
+`verifier/submitter.py` 的设计我认可：私钥只进 `cast`、从事件里读 `trialIndex`（不是
+本地计数）、先核对合约的 `requireCommitBeforeEntry` 再发、发送前用主网 head 检查
+`commit <= entry` 并把两个 head 记进回执。两条备注（不阻塞）：
+
+1. `check_entry_pending` 用了 `JsonRpcChain._rpc`（私有方法）；建议 `chain.py` 暴露一个
+   `block_number()`，语义更清楚。
+2. `scripts/commit_live.py` 的 `DEFAULT_CAST` 指向 `.venv/foundry/bin/cast`；
+   换机器时要么装 Foundry，要么传 `--cast`。
+
+### 11.8 还差什么（11-17 晚）
+
+| # | 事项 | 谁 | 状态 |
+|---|---|---|---|
+| 1 | I2 全量回放（B/C 各 104，IS/OOS 分开） | 张沛 | 运行中；表格进 `eval/results/replay/` |
+| 2 | R4 填真数字、R1 改口径（A 未跑） | 张沛 | 等 I2 |
+| 3 | Etherscan 源码验证 | 张沛 | 缺 API key |
+| 4 | 首笔真实承诺冒烟 | 张歆洁 | 部署已就绪 |
