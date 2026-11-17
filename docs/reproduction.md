@@ -44,7 +44,28 @@ python -m verifier.cli reproduce \
     --out runs/reproduction.json
 ```
 
-Live (the real thing):
+Replay-mode settlement, live data (what I5 does before Sepolia exists):
+
+```bash
+# 1. turn an I1 replay run into a third-party input set
+python scripts/c7_prepare.py --runs runs/replay-final --out runs/c7 --window is
+
+# 2. verify against two live mainnet providers, settlement from the recording
+python -m verifier.cli reproduce \
+    --bundle runs/replay-final \
+    --events runs/c7/events.jsonl \
+    --settlement-recording runs/c7/settlement-recording.json \
+    --rpc-data-a "$MAINNET_RPC_A" --rpc-data-b "$MAINNET_RPC_B" \
+    --max-envelopes 64 \
+    --out runs/c7/reproduction-is.json
+```
+
+The settlement half is **replay-mode**: the commitments are not Sepolia
+transactions, so this run cannot support the `commit <= entry` claim. The data half
+is live: every sampled envelope is re-fetched from a provider the operator did not
+use to capture it. Say which half was live in your sign-off.
+
+Live (the real thing, after C3):
 
 ```bash
 python -m verifier.cli reproduce \
@@ -66,8 +87,21 @@ steered away from the dirty ones) and reports it as `sampled: true`. `0` (the de
 means *all*, which is the only setting that gives a proof rather than a probabilistic
 statement. If you sample, say so in your sign-off — the number goes in the report.
 
-`--bundle` is either a single bundle (a `manifest.json` at its top) or a directory
-whose subdirectories are named by `signal_id`.
+The replay verification (I2) uses `0`: its chain is an in-memory recording built from
+the same bundle, so a full re-fetch costs no RPC. The live C7 spot check uses 64 per
+signal and is labelled `sampled: true`.
+
+**`--bundle` layouts.** Either one bundle (a `manifest.json` at its top) or a directory
+whose subdirectories are named by `signal_id`. A run directory that keeps its own
+run-ids can publish a `bundle-index.json` mapping `signal_id -> relative directory`;
+`scripts/c7_prepare.py` writes one. Paths in the index are resolved inside the published
+root, so an index cannot point outside the dataset.
+
+**A second provider that cannot serve `eth_getLogs`.** Public archive endpoints differ in
+what they expose. In the I5 run, one provider served `eth_call` and block headers but
+returned HTTP 400 for `eth_getLogs`; the verifier reports that as `DATA_UNAVAILABLE`
+(infrastructure), not as tampering. Choose a second provider that serves every method in
+the dataset, or report the failure histogram and say which methods it covered.
 
 Exit code `0` means every signal verified completely; `1` means at least one did
 not; `2` means the command could not run (bad path, unreachable RPC).

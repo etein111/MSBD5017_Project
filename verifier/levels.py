@@ -28,6 +28,7 @@ be meaningless, and the funnel in E1 counts the deepest level reached.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -65,6 +66,11 @@ __all__ = [
 #: plan.md §C.5: ``horizonEndBlock - entryBlock`` must sit in this range.
 DEFAULT_HORIZON_BOUNDS: tuple[int, int] = (100, 216_000)
 
+#: Ethereum's post-merge slot time. Used only to convert a data-chain block span
+#: into a duration when the commitment lives on a *different* chain, where block
+#: heights are not comparable (Sepolia ~12.1M vs mainnet ~26.4M).
+SECONDS_PER_BLOCK = 12
+
 
 def _ok(name: str, detail: str = "") -> Check:
     return Check(name=name, ok=True, detail=detail)
@@ -92,6 +98,21 @@ def check_temporal(
     ``data`` supplies the cutoff block (Ethereum mainnet). Using the wrong reader
     for either is the classic way to "verify" a timeline that never existed, so
     the two are separate arguments rather than one duck-typed client.
+
+    **Two chains, two clocks.** Heights on the data chain and the settlement chain
+    are not comparable: Sepolia's height (~12.1M in 2026) is far below mainnet's
+    (~26.4M), so ``commit_block - cutoff`` is negative for a real commitment. When
+    ``commitment.data_chain_id != settlement.chain_id`` the two order checks
+    (``l0.finalized`` and ``l0.commit_before_horizon``) therefore compare block
+    *timestamps*, using Ethereum's fixed 12 s slot time to turn the policy's block
+    depth into a duration. The detail string says which mode ran. The same-chain
+    path keeps the exact block comparisons, so replay fixtures are unchanged.
+
+    What L0 cannot check across chains: the strong live claim ``commit <= entry``
+    in *blocks*. The ledger contract compares ``block.number`` (Sepolia) against
+    ``entryBlock`` (mainnet), which is always true — that check is inert and must
+    be reported as such. The live submitter enforces ``commit <= entry`` against
+    the mainnet head before sending and records that head in its receipt.
     """
     checks: list[Check] = []
     if commitment.data_chain_id != data.chain_id:
@@ -174,16 +195,43 @@ def check_temporal(
         checks.append(_ok("l0.commit_timestamp"))
 
     depth = commitment.committed_at_block - cutoff
-    if depth < finality_depth:
-        checks.append(
-            _bad(
-                "l0.finalized",
-                FailureCode.NOT_FINALIZED,
-                f"commit was {depth} blocks after the cutoff, needs {finality_depth}",
+    # Cross-chain commitments (mainnet cutoff, Sepolia settlement) cannot compare
+    # block numbers: Sepolia's height is ~12.1M while mainnet's is ~26.4M, so the
+    # block difference is meaningless and can be negative. Compare the chains'
+    # own timestamps instead, using Ethereum's fixed 12 s slot time to turn the
+    # policy's block depth into a duration. Which mode ran is printed in the
+    # check detail so a report can distinguish a block proof from a time bound.
+    same_chain = commitment.data_chain_id == settlement.chain_id
+    if same_chain:
+        if depth < finality_depth:
+            checks.append(
+                _bad(
+                    "l0.finalized",
+                    FailureCode.NOT_FINALIZED,
+                    f"commit was {depth} blocks after the cutoff, needs {finality_depth}",
+                )
             )
-        )
+        else:
+            checks.append(_ok("l0.finalized", f"{depth} blocks"))
     else:
-        checks.append(_ok("l0.finalized", f"{depth} blocks"))
+        finality_seconds = finality_depth * SECONDS_PER_BLOCK
+        waited = commit_header.timestamp - cutoff_header.timestamp
+        if waited < finality_seconds:
+            checks.append(
+                _bad(
+                    "l0.finalized",
+                    FailureCode.NOT_FINALIZED,
+                    f"commit is {waited}s after the cutoff; across chains the cutoff must be "
+                    f"{finality_seconds}s old ({finality_depth} blocks x {SECONDS_PER_BLOCK}s)",
+                )
+            )
+        else:
+            checks.append(
+                _ok(
+                    "l0.finalized",
+                    f"{waited}s after the cutoff (cross-chain; needs {finality_seconds}s)",
+                )
+            )
 
     if not cutoff_header.timestamp < commit_header.timestamp:
         checks.append(
@@ -208,17 +256,39 @@ def check_temporal(
     else:
         checks.append(_ok("l0.block_order"))
 
-    if not commitment.committed_at_block < commitment.horizon_end_block:
-        checks.append(
-            _bad(
-                "l0.commit_before_horizon",
-                FailureCode.BLOCK_ORDER_INVALID,
-                f"commit at {commitment.committed_at_block} is not before horizon end "
-                f"{commitment.horizon_end_block}",
+    if same_chain:
+        if not commitment.committed_at_block < commitment.horizon_end_block:
+            checks.append(
+                _bad(
+                    "l0.commit_before_horizon",
+                    FailureCode.BLOCK_ORDER_INVALID,
+                    f"commit at {commitment.committed_at_block} is not before horizon end "
+                    f"{commitment.horizon_end_block}",
+                )
             )
-        )
+        else:
+            checks.append(_ok("l0.commit_before_horizon"))
     else:
-        checks.append(_ok("l0.commit_before_horizon"))
+        # Same reasoning as ``l0.finalized``: compare time, not height. The
+        # horizon's wall-clock length is the data-chain block span at 12 s.
+        horizon_seconds = (commitment.horizon_end_block - cutoff) * SECONDS_PER_BLOCK
+        elapsed = commit_header.timestamp - cutoff_header.timestamp
+        if elapsed >= horizon_seconds:
+            checks.append(
+                _bad(
+                    "l0.commit_before_horizon",
+                    FailureCode.BLOCK_ORDER_INVALID,
+                    f"commit is {elapsed}s after the cutoff but the horizon ends at "
+                    f"{horizon_seconds}s; the outcome was already observable",
+                )
+            )
+        else:
+            checks.append(
+                _ok(
+                    "l0.commit_before_horizon",
+                    f"{elapsed}s < horizon {horizon_seconds}s (cross-chain)",
+                )
+            )
 
     low, high = horizon_bounds
     if not low <= commitment.horizon_blocks <= high:
@@ -359,10 +429,45 @@ def check_data_integrity(
 
     total = len(envelopes)
     selected = select_envelopes(envelopes, manifest.dataset_root, max_envelopes)
+    # Aggregate per-envelope outcomes instead of appending two checks per
+    # envelope. A real window is ~55,000 envelopes, so the naive form produced
+    # ~110,000 lines per signal: unreadable, and it buries the one line that
+    # matters. Passing envelopes collapse to one count; failures keep a few
+    # examples per failure class, because the class (not the file) is the finding.
+    verified = 0
+    failure_counts: Counter[FailureCode] = Counter()
+    failure_examples: dict[FailureCode, list[str]] = {}
     for path, payload in selected:
         envelope = artifacts.validate_envelope(payload, where=f"envelope {path}")
-        checks.extend(
-            _check_envelope(envelope, commitment, manifest, data, independent, cache=cache)
+        envelope_checks = _check_envelope(
+            envelope, commitment, manifest, data, independent, cache=cache
+        )
+        failures = [check for check in envelope_checks if not check.ok]
+        if not failures:
+            verified += 1
+            continue
+        for check in failures:
+            failure_counts[check.code] += 1
+            examples = failure_examples.setdefault(check.code, [])
+            if len(examples) < _MAX_FAILURE_EXAMPLES:
+                examples.append(check.detail or check.name)
+
+    if verified:
+        checks.append(
+            _ok(
+                "l1.envelopes_verified",
+                f"{verified}/{len(selected)} envelopes re-fetched and matched",
+            )
+        )
+    for code, count in failure_counts.items():
+        examples = failure_examples[code]
+        checks.append(
+            _bad(
+                f"l1.envelope_{code.value.lower()}",
+                code,
+                f"{count} envelope check(s) failed with {code.value}; first: "
+                + "; ".join(examples),
+            )
         )
 
     if total == 0:
@@ -425,6 +530,11 @@ class IntegrityStats:
 
 #: Above this many envelopes, a full re-fetch is minutes-to-hours per signal.
 _UNSAMPLED_WARNING_THRESHOLD = 1_000
+
+#: How many failing-envelope details are kept per failure class. The count is
+#: always reported; the examples exist so a reader can see *what kind* of answer
+#: broke without the report growing with the dataset.
+_MAX_FAILURE_EXAMPLES = 3
 
 
 def select_envelopes(

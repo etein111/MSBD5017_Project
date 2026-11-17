@@ -1,0 +1,4 @@
+# Keep the checkout byte-identical across platforms. Two tests compare the bytes
+# of generated artifacts (schemas/json/*.json) with freshly exported ones; a
+# CRLF working tree on Windows makes a correct export look stale.
+* text=auto eol=lf

@@ -55,7 +55,10 @@ HORIZON_BLOCKS = 7_200
 ENTRY_OFFSET = 12
 COMMIT_OFFSET = 5_000
 #: 2026-10-01T00:00:00Z; every other timestamp is derived from this and the height.
-CUTOFF_TIMESTAMP = 1_790_006_400
+#: (The epoch matters because L0 compares the data chain's cutoff time with the
+#: settlement chain's commit time; a value that does not match the documented
+#: date makes a correct run look 9 days late.)
+CUTOFF_TIMESTAMP = 1_790_812_800
 BLOCK_SECONDS = 12
 
 AGENT_ADDRESS = "0x" + "a1" * 20
@@ -473,9 +476,16 @@ def header_hash(chain_id: int, number: int) -> str:
 
 
 def synthetic_timestamp(chain_id: int, number: int) -> int:
-    """Synthetic timestamps: 12 s per block from the cutoff, chains offset a little."""
-    base = CUTOFF_TIMESTAMP + BLOCK_SECONDS * (number - CUTOFF_BLOCK)
-    return base + (1_000_000 if chain_id == SETTLEMENT_CHAIN_ID else 0)
+    """Synthetic timestamps: 12 s per block from the cutoff.
+
+    The settlement and data chains share the Unix clock — Ethereum and Sepolia
+    block timestamps are both UTC — so no chain offset is applied. Only the
+    *heights* differ, which is exactly why L0 compares timestamps across chains
+    (``verifier.levels.check_temporal``). An artificial offset here would make the
+    demo fail the cross-chain horizon check for a reason that cannot happen on a
+    real chain.
+    """
+    return CUTOFF_TIMESTAMP + BLOCK_SECONDS * (number - CUTOFF_BLOCK)
 
 
 def synthetic_header(chain_id: int, number: int) -> BlockHeader:

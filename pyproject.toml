@@ -8,7 +8,12 @@ version = "0.1.0"
 description = "Blockchain-native AI research agent for on-chain crypto quant analysis (MSBD5017 Topic 2)"
 requires-python = ">=3.11"
 dependencies = [
-    "pydantic>=2.7,<3",
+    # The frozen JSON schemas in schemas/json/ are byte-compared against a fresh
+    # export by tests/test_probe_body.py. pydantic 2.9 emits a different (still
+    # equivalent) schema layout, so a clean install at 2.7-2.9 fails that test
+    # with a "stale schema" message that has nothing to do with the source. 2.11
+    # reproduces the committed bytes exactly; the floor names that fact.
+    "pydantic>=2.11,<3",
     "rfc8785>=0.1.4,<1",
     "pycryptodome>=3.20,<4",
     # Track C: the verifier decodes SignalCommitted logs and builds commitSignal

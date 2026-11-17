@@ -96,6 +96,11 @@ def _add_chain_args(parser: argparse.ArgumentParser) -> None:
         type=Path,
         help="chain-recording.json: offline replay, no network",
     )
+    parser.add_argument(
+        "--settlement-recording",
+        type=Path,
+        help="offline settlement chain only, while the data chain is read live",
+    )
     parser.add_argument("--rpc-data-a", help="live JSON-RPC for the data chain")
     parser.add_argument(
         "--rpc-data-b",
@@ -112,25 +117,36 @@ def _add_chain_args(parser: argparse.ArgumentParser) -> None:
 
 
 def _readers(args: argparse.Namespace) -> tuple[ChainReader, ChainReader, ChainReader]:
+    # A settlement recording may be combined with live data providers: replay-mode
+    # commitments are not on Sepolia, but the dataset check is the expensive half
+    # and it *can* be done against two real providers (C7).
+    settlement = None
+    settlement_recording = getattr(args, "settlement_recording", None)
+    if settlement_recording:
+        settlement = ChainRecording.load(settlement_recording).reader(args.settlement_chain_id)
     if getattr(args, "recording", None):
         recording = ChainRecording.load(args.recording)
         return (
-            recording.reader(args.settlement_chain_id),
+            settlement or recording.reader(args.settlement_chain_id),
             recording.reader(args.data_chain_id),
             recording.reader(args.data_chain_id),
         )
     if not args.rpc_data_a:
-        raise MissingArtifact("a chain source (--recording or --rpc-data-a)")
+        raise MissingArtifact(
+            "a chain source (--recording, --settlement-recording + --rpc-data-a, "
+            "or --rpc-data-a)"
+        )
     data_a = JsonRpcChain(args.rpc_data_a, chain_id=args.data_chain_id, name="data-a")
     data_b = JsonRpcChain(
         args.rpc_data_b or args.rpc_data_a,
         chain_id=args.data_chain_id,
         name="data-b" if args.rpc_data_b else "data-a",
     )
-    settlement_url = getattr(args, "rpc_settlement", None) or args.rpc_data_a
-    settlement = JsonRpcChain(
-        settlement_url, chain_id=args.settlement_chain_id, name="settlement"
-    )
+    if settlement is None:
+        settlement_url = getattr(args, "rpc_settlement", None) or args.rpc_data_a
+        settlement = JsonRpcChain(
+            settlement_url, chain_id=args.settlement_chain_id, name="settlement"
+        )
     return settlement, data_a, data_b
 
 
@@ -250,6 +266,12 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 def _cmd_reproduce(args: argparse.Namespace) -> int:
     settlement, data, independent = _readers(args)
+    source = str(
+        args.recording
+        or args.settlement_recording
+        or getattr(args, "rpc_data_a", None)
+        or ""
+    )
     if args.events:
         commitments = load_events(args.events)
         result = reproduce_commitments(
@@ -260,7 +282,7 @@ def _cmd_reproduce(args: argparse.Namespace) -> int:
             independent=independent,
             finality_depth=args.finality_depth,
             max_envelopes=args.max_envelopes,
-            source=str(args.recording or args.rpc_data_a),
+            source=source,
         )
     else:
         if args.deploy_block is None or args.to_block is None:
@@ -275,7 +297,7 @@ def _cmd_reproduce(args: argparse.Namespace) -> int:
             to_block=args.to_block,
             finality_depth=args.finality_depth,
             max_envelopes=args.max_envelopes,
-            source=str(args.recording or args.rpc_data_a),
+            source=source,
         )
 
     if not args.quiet:

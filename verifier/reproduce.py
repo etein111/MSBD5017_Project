@@ -18,6 +18,7 @@ this module is what that sheet invokes.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -140,9 +141,20 @@ def _bundle_for(root: Path, commitment: Commitment) -> Bundle:
     if single.is_file():
         return Bundle.open(root)
     nested = root / commitment.signal_id
-    if not nested.is_dir():
-        raise MissingArtifact(f"bundle for {commitment.signal_id}", str(nested))
-    return Bundle.open(nested)
+    if nested.is_dir():
+        return Bundle.open(nested)
+    # A publication may keep the operator's run-directory names; ``bundle-index.json``
+    # then maps the committed ``signal_id`` to the directory. Paths are resolved
+    # inside the published root so the index cannot point outside it.
+    index_path = root / "bundle-index.json"
+    if index_path.is_file():
+        index = json.loads(index_path.read_text("utf-8"))
+        relative = index.get(commitment.signal_id)
+        if isinstance(relative, str):
+            target = (root / relative).resolve()
+            if target.is_relative_to(root.resolve()) and target.is_dir():
+                return Bundle.open(target)
+    raise MissingArtifact(f"bundle for {commitment.signal_id}", str(nested))
 
 
 def live_readers(
