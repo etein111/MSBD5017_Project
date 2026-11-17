@@ -39,7 +39,7 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⬜ 可开始 | Sepolia 已部署（11-17，live ledger `0x8Ce4…6F17`）。还缺：主网 RPC（`ETH_RPC_URL`）、把 `signals.json` 接到 `commitSignal` 的提交步骤、首笔冒烟承诺；`scripts/live_daily.py` 已就绪 |
+| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⬜ 可开始 | Sepolia 已部署（11-17，live ledger `0x8Ce4…6F17`）。链上提交器已写好（`scripts/commit_live.py`，11-17）。还缺：主网 RPC（`ETH_RPC_URL`）、首笔冒烟承诺；另见 `docs/sepolia_handoff.md` §7 跨链区块号问题（可能让真实承诺过不了 L0） |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | 🟡 | `docs/report_r2_r3_draft.md` 已有草稿，合并进报告 |
@@ -76,6 +76,7 @@
 | 1 | `signal_id` = `abi.encodePacked`（129 字节），5 个向量逐字节一致 | ✅ C 线已确认，A 线 §8.4 可销项 |
 | 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ✅ 张歆洁已核对，待叶川确认：`data/quality.py` 取 `getReserveData` 第 5 个字（`currentVariableBorrowRate`）→ `agent/metrics/base.py` ÷10²⁷ → 表内 `SCALE_RATE=9`（0.05 → 50,000,000）；B6 实测 IS WETH 2.30%–16.81%、WBTC 0.59%–1.57%，OOS WETH 1.83%–2.57%；与 `carry_regime` 的 θ∈[0.01, 0.15] 同一单位 |
 | 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线实盘路径已改（`ebcadfd`）。注意 `signals.json` 字段变了：顶层 `dataset_root` 改为 `datasets.<资产>.dataset_root`。B7 历史发布路径未改 |
+| 8 | **L0/合约把 Sepolia 区块号与主网区块号直接比较**（`l0.finalized` 对真实承诺会失败） | ⬜ 待张沛判断，详见 `docs/sepolia_handoff.md` §7 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | 🟡 兼容改动已在 main；**请张沛合并后复核**（不同意可单独回滚该 hunk） |
 | 4 | I2 的 L1 抽样规模写进 R4 | ⬜ 待张沛定 |
 | 5 | 实盘窗口起始日（11-16）与信号节奏 | ⬜ 待张歆洁确认 |
