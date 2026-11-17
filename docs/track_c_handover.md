@@ -405,7 +405,7 @@ Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26
 
 ### 11.3 L1 报告聚合
 
-`remaining_todo.md` §7 第 5 条（每条 envelope 两条 check）已修：L1 现在按**失败类别**
+`remaining_todo.md` §6 第 5 条（每条 envelope 两条 check）已修：L1 现在按**失败类别**
 聚合，成功折叠成一条 `l1.envelopes_verified`，失败保留"类别 + 计数 + 最多 3 个例子"。
 2,894 个 envelope 的信号从 ~5,800 行降到 5 行；55k 的窗口不会再产出 11 万行。
 计数仍进 `integrity.*`，失败类别仍决定 verdict（有回归测试）。

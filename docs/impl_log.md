@@ -989,7 +989,7 @@ python -m eval.replay --runs runs/replay-final --out runs/replay-final/eval
 `eval.replay` 的表格与 B 线验收记录的规则组合（IS 73.3% / OOS 66.7%）一致。
 C 的每一个 `signal_id` 都与 B 相同，证明「C 复用 B」在批量尺度上成立。
 
-本轮顺带修掉的问题（对应 `docs/remaining_todo.md` §7）：前瞻收益从父数据集计算、
+本轮顺带修掉的问题（对应 `docs/remaining_todo.md` §6）：前瞻收益从父数据集计算、
 承诺回执带区块时间戳、`trials.json` 持久计数（B 的决策也占一个 trial）、
 B 不再被错误锚定、跑批前 warmup、文件清单单独落盘、预算上限可配置。
 
