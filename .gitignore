@@ -21,3 +21,9 @@ eval/results/example/runs/
 
 # Scratch copy prepared for uploading (docs/track_c_handover.md §5)
 _upload/
+
+# Foundry scratch: dry runs, the run-latest copy and lock files.
+# The timestamped run-*.json of real deployments are committed on purpose.
+contracts/broadcast/**/dry-run/
+contracts/broadcast/**/run-latest.json
+contracts/broadcast/**/*.lock

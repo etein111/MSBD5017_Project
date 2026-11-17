@@ -39,7 +39,7 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⛔ | 卡在 Sepolia 部署（张沛）+ RPC/钱包；`scripts/live_daily.py` 已就绪 |
+| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⬜ 可开始 | Sepolia 已部署（11-17，live ledger `0x8Ce4…6F17`）。链上提交器已写好（`scripts/commit_live.py`，11-17）。还缺：主网 RPC（`ETH_RPC_URL`）、首笔冒烟承诺；另见 `docs/sepolia_handoff.md` §7 跨链区块号问题（可能让真实承诺过不了 L0） |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | 🟡 | `docs/report_r2_r3_draft.md` 已有草稿，合并进报告 |
@@ -49,7 +49,7 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | ⛔ | 缺私钥 + 水龙头测试币；脚本已就绪（`docs/sepolia_deployment.md`） |
+| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | 🟡 已部署，待源码验证 | 11-17 由张歆洁代部署：live `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`（块 12153590）、replay `0x0302a0224F9347EBc88124453a80EB7898B3aC93`（块 12153592），已读链核对。剩 Etherscan 源码验证 + 首笔冒烟承诺；见 `docs/sepolia_deployment.md` 与 `docs/sepolia_handoff.md` |
 | 2 | `forge test` 复跑（C2，可选） | ⬜（可选） | 合约测试集已写；26 条等价断言已在真实 EVM（solc + @ethereumjs/vm）跑过。只是换有 Foundry 的机器/CI 再跑一次 |
 | 3 | **I2 历史回放**（≥100 信号/配置，IS/OOS 分开） | ⬜ | 等叶川 I1 的第 2/3 项；框架已就绪 |
 | 4 | I2 抽样规模决策（`--max-envelopes`） | ⬜ | 先估全量 RPC 耗时（≈5.5 万 envelope × 2 provider） |
@@ -62,7 +62,7 @@
 
 | # | 阻塞 | 卡住谁 | 谁解 | 解法 |
 |---|---|---|---|---|
-| 1 | Sepolia 没有私钥与测试币 | I3、真实锚定与强时序 claim（回放可用模拟承诺，但只有实盘能支撑 `commit ≤ entry`） | 张沛 | 按 `docs/sepolia_deployment.md` 两条命令；领水龙头 ETH |
+| 1 | ~~Sepolia 没有私钥与测试币~~ | — | — | ✅ 11-17 已部署两份合约（张歆洁代部署），地址见 `docs/sepolia_deployment.md` |
 | 2 | ~~I1 分支未合入~~ | — | — | ✅ 已合入（PR #2 → `c7ff78a`）；`verifier/levels.py` 请张沛合并后复核 |
 | 3 | ~~回填数据位置未交接~~ | — | — | ✅ 不再阻塞：I1 直接从 B7 公开数据集切回放点（IS/OOS 各 26 个 cutoff），不需要 B9/backfill |
 
@@ -76,6 +76,7 @@
 | 1 | `signal_id` = `abi.encodePacked`（129 字节），5 个向量逐字节一致 | ✅ C 线已确认，A 线 §8.4 可销项 |
 | 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ✅ 张歆洁已核对，待叶川确认：`data/quality.py` 取 `getReserveData` 第 5 个字（`currentVariableBorrowRate`）→ `agent/metrics/base.py` ÷10²⁷ → 表内 `SCALE_RATE=9`（0.05 → 50,000,000）；B6 实测 IS WETH 2.30%–16.81%、WBTC 0.59%–1.57%，OOS WETH 1.83%–2.57%；与 `carry_regime` 的 θ∈[0.01, 0.15] 同一单位 |
 | 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线实盘路径已改（`ebcadfd`）。注意 `signals.json` 字段变了：顶层 `dataset_root` 改为 `datasets.<资产>.dataset_root`。B7 历史发布路径未改 |
+| 8 | **L0/合约把 Sepolia 区块号与主网区块号直接比较**（`l0.finalized` 对真实承诺会失败） | ⬜ 待张沛判断，详见 `docs/sepolia_handoff.md` §7 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | 🟡 兼容改动已在 main；**请张沛合并后复核**（不同意可单独回滚该 hunk） |
 | 4 | I2 的 L1 抽样规模写进 R4 | ⬜ 待张沛定 |
 | 5 | 实盘窗口起始日（11-16）与信号节奏 | ⬜ 待张歆洁确认 |
@@ -83,7 +84,7 @@
 
 ## 5. 建议的开工顺序
 
-1. **张沛**：Sepolia 部署（解 I3 的锁）→ 抽样规模决策。
+1. ~~**张沛**：Sepolia 部署~~（✅ 11-17 已部署）→ **张沛**：源码验证 + 抽样规模决策。
 2. **叶川**：合入 I1 分支 → 用 rule 源跑真实回放 → 交接 run records。
 3. **张沛**：拿 run records 跑 I2 → 出 E1/E2/E3 表。
 4. **张歆洁**：Sepolia 就绪后启动 I3 每日实盘（`files[]` 实盘路径已修，`borrow_rate` 已核对）。
