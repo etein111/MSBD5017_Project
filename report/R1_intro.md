@@ -1,8 +1,7 @@
 # 1. Introduction
 
-*Draft section R1 (Zhang Pei). Target: 1.5 pages of the 8–10 page report. Numbers in
-`«angle quotes»` are placeholders that must be filled from `eval/results/` — see
-§1.5.*
+*Draft section R1 (Zhang Pei). Target: 1.5 pages of the 8–10 page report. Measured
+numbers live in R4 and `eval/results/`; this section states scope, not results.*
 
 ---
 
@@ -112,9 +111,10 @@ the causal evidence is the injected-leak experiment.
 
 | part | status |
 |---|---|
-| motivation, gap, research question | draft complete |
-| contributions | draft complete; **«»** numbers to be inserted after I2 |
+| motivation, gap, research question | final |
+| contributions | final; the measured numbers (104 rule-plan signals, `V_complete = 1.000`, E4 detection 1.000 / false-positive 0.000) are in R4 |
 | trusted-boundary framing | final; consistent with `docs/trust_model.md` |
+| scope statement (§1.4) | final; the two limits — rule plans at scale and config A not run — are repeated in R4 §5.1–§5.3 and §5.6 |
 
 ---
 

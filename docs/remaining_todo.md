@@ -58,7 +58,7 @@
 | 3 | **I2 历史回放**（≥100 信号/配置，IS/OOS 分开） | 🟡 全量运行中（11-17 晚） | B/C 各 104，rule 源；结果进 `eval/results/replay/` |
 | 4 | I2 抽样规模决策（`--max-envelopes`） | ✅ 已定（11-17） | 回放=0（全量，2,894/信号，内存录像）；C7 真数据 spot check=64/信号并标 `sampled: true` |
 | 5 | I4 用真实数据重跑泄漏注入 | ✅ 完成（11-17） | 真 bundle + B7 数据：检出率 1.000、误报率 0.000（`eval/results/leakage/injection.json`） |
-| 6 | C7 / I5 干净机器复现 + 签字 | 🟡 混合模式 spot check 已通过，干净环境复现进行中 | `docs/reproduction_report.md` |
+| 6 | C7 / I5 干净机器复现 + 签字 | ✅ 完成（11-17） | fresh clone + 新 venv，12 信号 × 16/2,894 envelope，Flashbots(块头)+dRPC(重取)：12/12 `complete`、9.1 分钟。见 `docs/reproduction_report.md`（含"非真实 Sepolia 承诺、同一台物理机"的限制） |
 | 7 | R1 引言 / R4 实验章节填真数字 | 🟡 等 I2 数字 | 口径要改：A 未跑；大规模回放是 rule 源 |
 | 8 | C10 Dashboard | ⬜（可砍） | 额外设计 |
 

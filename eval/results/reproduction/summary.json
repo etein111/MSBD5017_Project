@@ -1,0 +1,49 @@
+{
+  "bundle_root": "..\\input",
+  "chain_source": "..\\input\\settlement-recording.json",
+  "checkable": 12,
+  "complete": 12,
+  "failed": 0,
+  "failure_legend": {},
+  "failures": {},
+  "failures_by_level": {},
+  "funnel": [
+    {
+      "count": 12,
+      "stage": "committed"
+    },
+    {
+      "count": 12,
+      "reached": 12,
+      "stage": "L0"
+    },
+    {
+      "count": 12,
+      "reached": 12,
+      "stage": "L1"
+    },
+    {
+      "count": 12,
+      "reached": 12,
+      "stage": "L2"
+    },
+    {
+      "count": 12,
+      "reached": 12,
+      "stage": "L3"
+    }
+  ],
+  "partial": 0,
+  "scanned": {
+    "commitments": 12,
+    "duplicates": 0,
+    "from_block": 18259365,
+    "logs_seen": 12,
+    "to_block": 23990644
+  },
+  "signals": 12,
+  "uncheckable": 0,
+  "v_commit": 1.0,
+  "v_complete": 1.0,
+  "v_partial": 1.0
+}

@@ -37,8 +37,9 @@
 | **R1** | 引言 + 研究问题 + 贡献 | 🟡 初稿；口径需改（A 未跑） | `report/R1_intro.md` |
 | **R4** | 实验协议 + E1–E4 结果 | 🟡 骨架；等 I2 数字 | `report/R4_results.md` |
 
-**Python 测试：** 我新增 97 条，全部通过。加上 Track A 原有的 307 条，全量见 §6
-（本地 2 处历史遗留告警见 §6.2，与我这条线无关）。
+**Python 测试：** 我新增 97 条 + 11-17 的 L1 聚合/E4 真数据/跨链 L0 回归，全部通过；合并
+歆洁的 submitter 后全量 `pytest` **0 failed**（500+ 条，skip 为 `cast`/`anvil` 与 `xgrammar`
+未安装）。全量见 §6。
 
 ---
 
@@ -209,7 +210,7 @@ python scripts/gen_signal_id_vectors.py
 | `tests/test_eval.py` | 18 | run-record 校验、outcome、V_* 三个率、IS/OOS 不合并、成本、B vs C 期望 0 |
 | `tests/test_eval_injection.py` | 2 | E4 检出率 1.0 / 误报率 0.0 |
 | `tests/test_verifier_scale_and_ledger.py` | 9 | L1 抽样（数量、确定性、按 dataset_root 取键、`sampled` 标志）、`build_chain_commit` 与合约 require 一一对应 |
-| **合计** | **97** | 全量：**403 passed, 1 skipped, 0 failed**（skip 是 A 线的 `xgrammar` 未安装，与 C 线无关） |
+| **合计** | **97 + 11-17 新增** | 全量：**pytest 0 failed**（500+ 条；skip 为 `cast`/`anvil` 与 `xgrammar` 未安装，与 C 线无关） |
 
 ### 6.2 已知的两条历史遗留告警
 
@@ -429,10 +430,15 @@ Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26
   "settlement 是 replay 模式，不能支撑 commit<=entry"。
 * 实测（1 个信号、8 个 envelope）：`V_complete=1.000`，L0–L3 全绿，
   `data-a=blastapi`、`data-b=dRPC`（两家不同 provider），报告标 `sampled: true`。
-  全量 spot-check 与干净环境复现的结果填在 `docs/reproduction_report.md`。
+* **干净环境 spot check（I5，11-17 22:0x 完成）**：fresh clone（`82dd314`）+ 新 venv，
+  12 个信号（IS/OOS 各 6，stride 8 均匀取），每信号 16/2,894 envelope，
+  data-a=Flashbots（块头）、data-b=dRPC（重取），**12/12 `complete`、`V_complete=1.000`、
+  失败直方图为空、9.1 分钟**。聚合结果 `eval/results/reproduction/summary.json`，
+  完整报告与限制见 `docs/reproduction_report.md`。
 * 一个**基础设施限制**要写进报告：blastapi 不支持归档高度的 `eth_getLogs`（HTTP 400），
-  所以 data-b 用 dRPC 重取全部 envelope，data-a 负责块头与 `eth_call` 的交叉核对。
-  报告必须写清"两家 provider 各自覆盖了哪些方法"，不能笼统说"双 provider 全查"。
+  flashbots 白名单里没有 `eth_call`/`eth_getLogs`，所以最终配置是
+  "Flashbots 查块头、dRPC 重取载荷"——两家不同 operator，但载荷重取仍是 dRPC
+  （与抓取同一 family）。报告必须写清这一点，不能笼统说"双 provider 全查"。
 
 ### 11.6 可移植性：干净机器上两条 test 失败的原因
 
