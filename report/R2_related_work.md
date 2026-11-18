@@ -59,12 +59,17 @@ depending on the chain. We therefore rely on recomputation, not reputation.
 **Committing to trials and signals.** Committing a hash on chain to show that something
 existed before a time is an old idea, and hackathon projects (Aevum, Argus, NEXUS) have
 applied it to trading signals. We treat them as prior art rather than academic
-baselines, and we do not claim to be the first to commit signals on chain. *Who Counts
-the Trials?* [8] (SSRN preprint) commits to trial counts with a zero-knowledge
-construction; we treat it as a stronger design for the trial-counting part of our
-system, not as a baseline. Our ledger records a trial index with every commitment, and
-our rule baseline publishes its full search log (48 pre-registered candidates), so the
-`N` used for deflation can be checked rather than self-reported.
+baselines, and we do not claim to be the first to commit signals on chain. Muavia [8]
+(SSRN preprint) attacks the same weakness of deflated performance metrics that we do:
+the trial count `N` is supplied by the researcher whose result it constrains. It commits
+the trial set to a Merkle tree before evaluation, so `N` is the tree's leaf count, and
+proves in zero knowledge (a STARK) that the reported strategy is the best committed one
+and that the deflation was computed correctly. We treat it as a stronger construction
+for the trial-counting part of our system, not as a baseline; its author also discloses
+that he founded the company whose engine the paper evaluates. Our ledger is weaker: it
+records a trial index with every commitment, and our rule baseline publishes its full
+search log (48 pre-registered candidates), so the `N` used for deflation can be checked
+rather than self-reported, but nothing proves which committed trial was reported.
 
 **Positioning.** Prior work measures leakage inside a closed evaluation [1, 2, 3],
 replays agents for the operator's own assurance [4], or verifies an inference on chain
@@ -99,8 +104,8 @@ ERC, status Draft, created 2026-05-26 (ethereum/ERCs pull request #1771).
 [7] Xiong, X., Li, Z., Wei, W., Wang, Q., Knottenbelt, W., Wang, Z. *Can Trustless
 Agents Be Trusted? An Empirical Study of the ERC-8004 Decentralized AI Agent
 Ecosystem.* arXiv:2606.26028 v3 (preprint, 2026-10).
-[8] *Who Counts the Trials?* SSRN 7187038 (preprint, 2026-07). **Not yet checked —
-see below.**
+[8] Muavia, M. *Who Counts the Trials? A Committed Trial Ledger for Enforcing the
+Deflated Sharpe Ratio in Zero-Knowledge.* SSRN 7187038 (preprint, posted 2026-07-27).
 
 ### Source check (2026-11-18)
 
@@ -113,5 +118,5 @@ see below.**
 | [5] | arXiv abstract page | matches; v5 is the latest (2026-05-15) |
 | [6] | draft text in ethereum/ERCs PR #1771 | matches; the four paradigms are named "zkML, opML, TEE, Attestation" |
 | [7] | arXiv abstract page | matches; v3 is the latest (2026-10-18). The draft's claim that "reputation can be manipulated" is supported by the abstract |
-| [8] | **not checked** | the SSRN page returned HTTP 403 to automated access. Title, authors and the ZK claim come from `plan.md` Appendix A and must be confirmed by someone reading the paper before submission, or the sentence removed |
+| [8] | SSRN abstract page, read by hand (automated access is blocked) | matches; sole author Mohammad Muavia (Mizan Verification, Inc.), posted 2026-07-27, two versions on SSRN. Merkle-committed trial set, `N` = leaf count, STARK proof of the maximum and the in-circuit deflation. The abstract's own declaration of interest is reflected in the text |
 | Aevum, Argus, NEXUS | **not checked** | no links recorded in the plan; described only as "hackathon projects", without claims about what they do |
