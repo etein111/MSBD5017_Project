@@ -143,3 +143,32 @@ def test_recording_carries_both_chains(tmp_path) -> None:
     build(tmp_path / "scenario")
     payload = json.loads((tmp_path / "scenario" / "chain-recording.json").read_text("utf-8"))
     assert set(payload["chains"]) == {str(DATA_CHAIN_ID), str(SETTLEMENT_CHAIN_ID)}
+
+
+def test_verify_keeps_an_https_bundle_url_intact(tmp_path, monkeypatch) -> None:
+    """``--bundle https://...`` must reach ``open_bundle`` unchanged.
+
+    It used to be parsed as a ``Path``, which collapses ``https://`` to
+    ``https:/``; ``Bundle.open`` then looked for a local directory and every
+    published (live) bundle failed with "missing bundle directory".
+    """
+    url = "https://example.invalid/live/2026-11-18/bundles/X/manifest.json"
+    seen: list = []
+
+    def fake_open(location):
+        seen.append(location)
+        raise cli.MissingArtifact("stop here")
+
+    monkeypatch.setattr(cli, "open_bundle", fake_open)
+    scenario = build(tmp_path / "scenario")
+    recording = str(tmp_path / "scenario" / "chain-recording.json")
+    deploy = str(scenario.commitment.committed_at_block)
+    events = tmp_path / "events.jsonl"
+    assert (
+        cli.main(["index", "--recording", recording, "--address", CONTRACT,
+                  "--deploy-block", deploy, "--to-block", deploy, "--out", str(events)])
+        == 0
+    )
+    cli.main(["verify", "--bundle", url, "--events", str(events),
+              "--recording", recording, "--quiet"])
+    assert seen == [url]
