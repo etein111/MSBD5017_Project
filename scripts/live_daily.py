@@ -65,10 +65,13 @@ HISTORY_BLOCKS = 36_100
 HORIZON_BLOCKS = 7200
 QUERY_VERSION = "queries/b1-raw/1"
 ASSETS = ("WETH", "WBTC")
-# Fixed rule plans for the rule-plan phase. A placeholder until the lead signs
-# off: changing this list changes every later plan_hash.
+# Fixed rule plans for the rule-plan phase: changing this list changes every
+# later plan_hash. 2026-11-19: added the SELL mirror so each day yields four
+# signals (two rules x two assets); with one rule the 11-18..11-29 window gives
+# exactly 24 and a single missed day falls short (docs/sepolia_handoff.md §8.2).
 RULE_PLANS = (
     {"template_id": "trend_follow", "direction": "BUY", "theta": "0.01"},
+    {"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"},
 )
 CODE_FILES = (
     "data/cas.py", "data/fetcher.py", "data/manifest.py", "data/quality.py",

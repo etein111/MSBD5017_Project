@@ -115,16 +115,62 @@ deployment log.
    --constructor-args $(cast abi-encode "constructor(uint64,uint64,bool)" 100 216000 <true|false>)`.
    Without a key the source is not visible in a block explorer; this affects readability,
    not the contract's behaviour or any verifier check.
-2. **First commitment smoke test** on the live ledger (table below).
+2. ~~First commitment smoke test~~ — done 2026-11-18 (table below).
 
 ### First commitment (smoke test)
 
-| field | value |
-|---|---|
-| signal id | _fill in_ |
-| `commitSignal` tx | _fill in_ |
-| block | _fill in_ |
-| trial index returned | _fill in_ |
+Sent 2026-11-18 by the deployer wallet `0x8703…1471` to the **live** ledger, from
+`runs/i3/2026-11-18` (I3 day 1, rule plan `trend_follow` BUY θ=0.01, both decisions HOLD).
+Mainnet cutoff `26441100` (hash `0x34464b72…14abd57d`), entry `26441952`, horizon end
+`26449152`; the mainnet head was `26441573` just before sending, 379 blocks before entry.
+
+| field | WETH | WBTC |
+|---|---|---|
+| signal id | `0x4ffea663b193f0882f784b279c7b15e67698f73a7d45f8b19a97786af06ed800` | `0x41a4d0700b108088604b91c43cd705a6b8e6347c0b060fe7dfbad20601dade49` |
+| `commitSignal` tx | [`0xb917a833…25c0d0`](https://sepolia.etherscan.io/tx/0xb917a833c336c30667ef507930dcc339b98320d30c532fe956ab72d34525c0d0) | [`0xb3aabd90…1f7418`](https://sepolia.etherscan.io/tx/0xb3aabd90bf5f44668b9d0dba80b7b63e5e44839b874130ee762490340b1f7418) |
+| block | `12161096` (11:14:12 UTC) | `12161098` (11:14:36 UTC) |
+| trial index returned | `1` | `2` |
+| gas used | 1,132,081 | 1,034,161 |
+| `manifest_uri` | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles/WETH-0-trend_follow/manifest.json` | same base, `WBTC-0-trend_follow` |
+
+Both receipts are `status 1`. At a Sepolia gas price of ~21 wei the two commitments
+cost about 5×10⁻¹¹ ETH; the wallet still holds 0.0495 ETH. Gas *used* (~1.1M per
+commitment, dominated by the 11-field event and the `manifest_uri` string) is the
+number that carries over to mainnet pricing.
+
+**End-to-end verification (2026-11-18): both `complete`.** Run from the *public* bundles
+(the `manifest_uri` above), not the local run directory, with the ledger re-indexed from
+the deploy block (`index` found exactly these 2 commitments). Data providers: Alchemy
+(A) and public dRPC (B), reported as `independent=true`.
+
+| | WETH | WBTC |
+|---|---|---|
+| verdict | `complete` (L0–L3 all pass) | `complete` (L0–L3 all pass) |
+| L0 `finalized` (cross-chain, by timestamp) | 5,689 s after cutoff (needs 768 s) | 5,713 s after cutoff |
+| L0 `commit_before_horizon` | 5,689 s < 96,624 s | 5,713 s < 96,624 s |
+| L1 envelopes re-fetched | 2,896 / 2,896 (`sampled=false`) | 2,896 / 2,896 (`sampled=false`) |
+| L2 replay | HOLD, status OK | HOLD, status OK |
+
+Full L1 re-fetch took about 37 minutes per signal. This is the first real cross-chain
+commitment to pass L0's timestamp path (`track_c_handover.md` §11.2).
+
+Running it exposed a CLI bug, fixed on the same branch: `verify --bundle` was parsed as a
+`Path`, which turns `https://` into `https:/`, so no published bundle could be verified by
+URL (C7 used a local directory and never hit it). `--bundle` is now passed through as a
+string; regression test `test_verify_keeps_an_https_bundle_url_intact`.
+
+```bash
+B=https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles
+python -m verifier.cli index --rpc-settlement https://ethereum-sepolia-rpc.publicnode.com \
+    --rpc-data-a "$ETH_RPC_URL" --data-chain-id 1 --settlement-chain-id 11155111 \
+    --address 0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17 --deploy-block 12153590 \
+    --to-block 12161098 --out events.jsonl
+python -m verifier.cli verify --bundle "$B/WETH-0-trend_follow/manifest.json" \
+    --events <WETH event line> --rpc-settlement https://ethereum-sepolia-rpc.publicnode.com \
+    --rpc-data-a "$ETH_RPC_URL" --rpc-data-b https://eth.drpc.org \
+    --data-chain-id 1 --settlement-chain-id 11155111 --max-envelopes 0
+```
+
 
 Verify it end to end:
 

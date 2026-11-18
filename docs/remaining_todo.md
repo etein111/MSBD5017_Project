@@ -1,5 +1,7 @@
 # 剩余待办与分工（2026-11-15 快照）
 
+> **2026-11-18 更新：** I3 实盘已开始。首笔真实承诺（WETH、WBTC 各 1 条，live ledger，trial 1/2）已上 Sepolia，bundle 公开在 `msbd5017-data` 的 `live/2026-11-18/`；11-19 起每天 4 个信号。详见 `docs/sepolia_handoff.md` §8。
+
 > **2026-11-17 晚更新：** C3 已部署（张歆洁代跑，张沛复核链上参数），I1 已合入 main，
 > I2 全量回放（B/C 各 104）已完成，E4 已用真数据完成，C7 混合模式与干净环境复现已跑通。
 > 下面的快照保留 11-15 的条目编号，逐行状态见 §2 与 §4。
@@ -15,8 +17,8 @@
 
 三条线的代码本体都已完成；I1 已合入 main 并由叶川跑过 rule/LLM 两版；Sepolia 两份
 合约已部署（11-17）。**张沛这条线（I2/I4/I5/R1/R4）的实跑与数字已于 11-17 完成**，
-剩下的是 Etherscan 源码验证（缺 key）与 I3 实盘的链上冒烟（持钥人）。逐行状态见 §2
-与 §4。
+剩下的是 Etherscan 源码验证（缺 key）。**I3 实盘 11-18 已开始**，首笔 2 个信号已上链并端到端验证为
+`complete`；之后每天 4 个信号跑到 11-29。逐行状态见 §2 与 §4。
 
 ## 1. 时间点（今天 11-15）
 
@@ -44,17 +46,37 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ⬜ 可开始 | Sepolia 已部署（11-17，live ledger `0x8Ce4…6F17`）。链上提交器已写好（`scripts/commit_live.py`，11-17）。还缺：主网 RPC（`ETH_RPC_URL`）、首笔冒烟承诺；另见 `docs/sepolia_handoff.md` §7 跨链区块号问题（可能让真实承诺过不了 L0） |
+| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | 🟡 进行中（2 / 24） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个，到 11-29 预计约 46 个。每日流程见 `sepolia_handoff.md` §8.3 |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
-| 4 | R2 Related work / R3 信任模型定稿 | 🟡 | `docs/report_r2_r3_draft.md` 已有草稿，合并进报告 |
-| 5 | 提供给 I1/I2 的回填数据位置与 URI | ⬜ | 叶川第 2 项需要 |
+| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
+| 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
+| 6 | 实盘汇总表（供 R4/R5 引用） | ⬜ 建议 | 每天跑完把所有实盘信号汇总到 `eval/results/live/`（信号数、verdict、gas、承诺比 entry 提前多少、已到期信号的收益），张沛/叶川直接引用，不用等实盘结束 |
+| 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
+
+#### 张歆洁已完成（汇总，11-18）
+
+| 时间 | 完成的事 | 产物 / 位置 |
+|---|---|---|
+| 11-11 ~ 11-15 | **Track B 数据管线**：B1 回填（IS/OOS 各约 5.5 万 envelope，含断线自动续跑）、B3 manifest、B4 PIT 校验、B5 双 provider 抽查（50/50 逐字节一致）、B6 质量报告、B8 数据字典 | `data/`、`docs/b1_backfill.md`、`docs/track_b_acceptance.md` |
+| 11-15 | **B7 公开数据集**：IS/OOS 两个归档发布到 GitHub Release，第三方凭 URI 下载即可重算 root | [`msbd5017-data` `data-v1`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1) |
+| 11-15 | **B9 回放数据集 + B10 基线**；IS 上选定并冻结规则组合基线（48 个预注册候选） | `agent/baselines/rule_combo_v1.json` |
+| 11-15 | R2 相关工作、R3 信任模型草稿；Track B 交接文档；Track B 合入 main | `docs/report_r2_r3_draft.md`（`4b8bd4b`） |
+| 11-16 | `metrics_table.json` 进实盘 `files[]`（§2 第 2 条）；核对 `borrow_rate` 标度（§4 第 2 条）；查清 `liquidity_change` −54% 是局部深度效应（§6 第 12 条） | `ebcadfd`、`a9610f5` |
+| 11-17 | **Sepolia 部署两份 `SignalLedger`**（代张沛跑，读链核对）；**写链上提交器** `CastSubmitter` + `commit_live.py`（11 条测试，含 anvil 真合约端到端）；发现跨链区块号比较问题并交给张沛（已修） | `docs/sepolia_deployment.md`、`docs/sepolia_handoff.md` §6–§7 |
+| 11-18 | **I3 实盘第 1 天**：生成 WETH/WBTC 两个信号 → bundle 公开到 `msbd5017-data/live/2026-11-18/`（按 commit SHA 固定地址）→ 两笔真实承诺上 Sepolia live ledger（trial 1/2）→ 用公开 bundle 端到端验证，**两条都是 `complete`**，L1 全量 2,896/2,896 | `docs/sepolia_deployment.md` *First commitment*、`sepolia_handoff.md` §8.1 |
+| 11-18 | 修验证器 CLI：`--bundle` 收 https 地址会丢一个 `/`，公开 bundle 都验不了 | `d4e3a12` |
+| 11-18 | `RULE_PLANS` 加 `trend_follow` SELL（11-19 起每天 4 个信号）；每日脚本 `scripts/i3_publish_day.sh`、`scripts/i3_send.sh`；每日流程与踩坑写进 handoff | `e66e1c2`、`sepolia_handoff.md` §8.2–§8.3 |
+| 11-18 | **R2/R3 合进报告**：逐篇核对 8 篇文献原文，写成 `report/R2_related_work.md` 与 `report/R3_trust_model.md` | 见 §2 第 4 条 |
+| 11-18 | 顺带关掉的跨线条目：起始日与节奏（§4 第 5 条）、`manifest_uri` 是本地路径（§6 第 10 条）、`agent` 地址是占位符（§6 第 11 条） | 见各条 |
+
+以上全部已在 main（11-18 的几行经 `xinjie/i3-live` 合入）。
 
 ### 张沛（Track C · I2 · I4 · I5 · R1/R4）
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | 🟡 部署完成；仅剩 Etherscan 源码验证（缺 API key） | 11-17 由张歆洁代部署：live `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`（块 12153590）、replay `0x0302a0224F9347EBc88124453a80EB7898B3aC93`（块 12153592），已读链核对。源码验证命令已写在 `docs/sepolia_deployment.md`；首笔冒烟承诺按 `docs/sepolia_handoff.md` §4 归张歆洁（她用持钥钱包） |
+| 1 | **Sepolia 部署 + 源码验证 + 地址记录**（C3） | 🟡 部署完成；仅剩 Etherscan 源码验证（缺 API key） | 11-17 由张歆洁代部署：live `0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`（块 12153590）、replay `0x0302a0224F9347EBc88124453a80EB7898B3aC93`（块 12153592），已读链核对。源码验证命令已写在 `docs/sepolia_deployment.md`；首笔冒烟承诺 ✅ 11-18 已完成（张歆洁） |
 | 2 | `forge test` 复跑（C2，可选） | ✅ 完成 | 11-17 部署前 `forge test` 21/21（含 invariant）；本地 solc+EVM 26 条等价断言也复跑通过 |
 | 3 | **I2 历史回放**（≥100 信号/配置，IS/OOS 分开） | ✅ 完成（11-17） | B/C 各 104，rule 源；C 的 `V_complete=1.000`，B vs C 差 0.000；结果进 `eval/results/replay/` |
 | 4 | I2 抽样规模决策（`--max-envelopes`） | ✅ 已定（11-17） | 回放=0（全量，2,894/信号，内存录像）；C7 真数据 spot check=16/信号并标 `sampled: true` |
@@ -84,7 +106,7 @@
 | 8 | **L0/合约把 Sepolia 区块号与主网区块号直接比较**（`l0.finalized` 对真实承诺会失败） | ✅ 已修（11-17） | L0 跨链时改比时间戳（12 s/块换算 finality 与 horizon）；同链仍比块高，detail 标明模式。合约两条跨链恒真已在 `trust_model.md` 写成信任假设，由提交器发送前检查并记回执。详见 `track_c_handover.md` §11.2 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | ✅ 已复核（11-17） | 双约定可接受：两者都是内容摘要，`dataset_root` 绑定 manifest 声明的那一种；非 envelope 文件仍只认字节哈希。无需回滚 |
 | 4 | I2 的 L1 抽样规模写进 R4 | ✅ 已定（11-17） | 回放 2,894/2,894（`sampled=false`）；C7 64/2,894（`sampled=true`） |
-| 5 | 实盘窗口起始日（11-16）与信号节奏 | ⬜ 待张歆洁确认 |
+| 5 | 实盘窗口起始日（11-16）与信号节奏 | ✅ 实际从 11-18 开始（等部署与提交器）；每个 UTC 日跑一次，11-18 为 2 个信号，11-19 起 4 个（BUY + SELL × WETH/WBTC）。见 `sepolia_handoff.md` §8.2 |
 | 6 | 回放与实盘的承诺时序分开报告（R2 风险） | ✅ 已在 R4 §5.6 / R5 §6.4 写明 |
 
 ## 5. 建议的开工顺序
@@ -92,8 +114,8 @@
 1. ~~**张沛**：Sepolia 部署~~（✅ 11-17 已部署）→ **张沛**：源码验证 + 抽样规模决策。
 2. **叶川**：合入 I1 分支 → 用 rule 源跑真实回放 → 交接 run records。
 3. **张沛**：拿 run records 跑 I2 → 出 E1/E2/E3 表。
-4. **张歆洁**：Sepolia 就绪后启动 I3 每日实盘（`files[]` 实盘路径已修，`borrow_rate` 已核对）。
-5. **叶川 + 张沛**：R5 / R4 填数字；**张歆洁**：R2/R3 合稿。
+4. ~~**张歆洁**：启动 I3 每日实盘~~（✅ 11-18 已开始，首笔验证 `complete`）→ 每天跑到 11-29。
+5. **叶川 + 张沛**：R5 / R4 填数字；~~**张歆洁**：R2/R3 合稿~~（✅ 11-18 已合稿）。
 
 ## 6. I1 真实运行（作业 782414）暴露的问题
 
@@ -111,8 +133,8 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 7 | **`confidence` 跨模板不可比** | 结果 0.0153 = `|0.025317−0.01| / max(0.01,1)` | 报告里像"把握很小"；z-score 模板的分母又是 θ 本身 | 叶川 | 改成相对余量 `|lhs−rhs|/|rhs|`，或在定义里写明它只做模板内比较 |
 | 8 | **首次模型调用 7.85 s（含 CUDA graph 捕获）** | `07_model_response.json` | 直接拿它算 E3 延迟会偏高 | 叶川 | 跑批前发一条 warmup，统计时剔除 |
 | 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | ⬜ 未做：I2 的 104 个决策是 rule 源（θ 来自冻结规则参数），统计它不能回答“模型是否锚定默认 θ”；只有 1 个 LLM 信号，n=1 没有分布可言。要么用 LLM 回放重跑，要么在报告里写成未测（R4 已按未测写） |
-| 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | 把 bundle 发布到 GitHub release/IPFS 后用公开 URI 重跑承诺 |
-| 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | 用 `LedgerSubmitter` 返回的真实地址 |
+| 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | ✅ 实盘已解决（11-18）：bundle 推到 `arianaxinjie/msbd5017-data` 的 `live/<day>/`，`manifest_uri` 用按 commit SHA 固定的 raw.githubusercontent 地址。I1 回放产物仍是本地 URI |
+| 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | ✅ 实盘已解决（11-18）：链上事件的 agent 就是签名钱包 `0x8703…1471`，全程固定 |
 | 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。待办：R3/R5 写明这是「局部深度」的定义效应；B6 可选加检查（深度跳变时同时看价格/tick 位移） |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
 | 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |

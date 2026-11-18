@@ -73,7 +73,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _add_bundle_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--bundle", required=True, type=Path)
+    # str, not Path: Path("https://h/x") collapses to "https:/h/x", which
+    # Bundle.open would then treat as a missing local directory.
+    parser.add_argument("--bundle", required=True, help="bundle directory, manifest path or https URL")
     parser.add_argument("--events", type=Path, help="verify only these commitments")
     parser.add_argument("--address", default=DEFAULT_CONTRACT)
     parser.add_argument("--deploy-block", type=int)

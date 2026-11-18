@@ -40,10 +40,10 @@ I3 实盘**合约与提交这两环都不再阻塞**。还剩：首笔冒烟承�
 | # | 事项 | 建议负责 | 说明 |
 |---|---|---|---|
 | 1 | ~~真实链上提交器~~ | — | ✅ 11-17 已完成，见 §6 |
-| 2 | **跨链区块号比较**（§7） | 张沛 | L0 与合约把 Sepolia 区块号和主网区块号直接比较，需要确认这是否会让真实承诺过不了验证器 |
-| 2b | 首笔冒烟承诺 | 张歆洁 | 第一次 `live_daily.py` 跑完后，`commit_live.py` 提交，填 `sepolia_deployment.md` 的 *First commitment* 表，再用 `verifier.cli index/verify` 端到端跑一遍 |
+| 2 | ~~跨链区块号比较~~（§7） | — | ✅ 11-17 张沛已修：跨链时 L0 改比时间戳（`track_c_handover.md` §11.2）|
+| 2b | ~~首笔冒烟承诺~~ | — | ✅ 11-18 已完成，见 §8.1 |
 | 3 | Etherscan 源码验证 | 张沛 | 需要 Etherscan API key；命令已写在 `sepolia_deployment.md` 的 *Still to do*。不影响合约使用，只影响别人在浏览器上看源码 |
-| 4 | 实盘 RPC | 张歆洁 | `live_daily.py` 读主网，需要 `ETH_RPC_URL`（chain id 必须为 1）；建议 Alchemy 免费账号，公共节点每天抓数据容易被限速 |
+| 4 | ~~实盘 RPC~~ | — | ✅ 抓数据用公共 dRPC（缓存续抓）；Alchemy key 存在 `~/.msbd5017/mainnet_rpc.env`，用于发送前查 head 与验证。见 §8.3 |
 
 ## 5. 钱包与签名
 
@@ -102,3 +102,79 @@ demo/回放里 commit 区块是按主网高度模拟的，所以测试都过；�
 承诺区块的时间戳），合约那两条在报告里注明"跨链时由链下验证器按时间戳检查"。
 提交器这边已经在发送前用主网 head 做了真正的 `commit ≤ entry` 检查，并把发送前的主网
 head 记在回执里（`mainnet_head_before_send`），供事后审计。
+
+## 8. I3 实盘运行（11-18 起，张歆洁）
+
+> 给张沛、叶川。本节说明实盘**怎么每天跑**、**11-19 起改了什么**，以及**对你们有没有影响**（没有）。
+
+### 8.1 首笔承诺（11-18）
+
+| 项 | 值 |
+|---|---|
+| 运行目录 | `runs/i3/2026-11-18/`（本机，不进仓库） |
+| cutoff / entry / horizon_end（主网） | `26441100` / `26441952` / `26449152` |
+| 信号 | 2 个，WETH、WBTC 各一条 `trend_follow` BUY θ=0.01，**两条都是 HOLD**（12h 动量未超过 1%） |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles/<资产>-0-trend_follow/manifest.json` |
+| 承诺交易 | WETH [`0xb917a833…`](https://sepolia.etherscan.io/tx/0xb917a833c336c30667ef507930dcc339b98320d30c532fe956ab72d34525c0d0)（块 12161096，trial 1）；WBTC [`0xb3aabd90…`](https://sepolia.etherscan.io/tx/0xb3aabd90bf5f44668b9d0dba80b7b63e5e44839b874130ee762490340b1f7418)（块 12161098，trial 2） |
+| 发送前主网 head | `26441573`，距 entry 379 块（约 76 分钟） |
+| gas | 1,132,081 / 1,034,161；Sepolia gas 价约 21 wei，花费可忽略，钱包仍有 0.0495 ETH |
+| 端到端验证 | ✅ **两条都是 `complete`**（L0–L3 全过）。用公开 bundle 验证，L1 全量重取 2,896/2,896 envelope（Alchemy + dRPC，`independent=true`），每条约 37 分钟。这是第一笔真实跨链承诺走通 L0 的时间戳路径 |
+
+完整表格与复现命令见 `sepolia_deployment.md` 的 *First commitment*。
+
+**顺带修了验证器 CLI 的一个 bug：** `verifier.cli verify --bundle` 原来按 `Path` 解析，`https://` 会被吞成 `https:/`，所以任何公开 URL 上的 bundle 都验不了（C7 用的是本地目录，没碰到）。`verifier/cli.py` 改为按字符串传入，`Bundle.open` 本来就支持 https；加了回归测试 `test_verify_keeps_an_https_bundle_url_intact`（不带修复时失败）。
+
+起始日比计划（11-16）晚两天：要等合约部署（11-17）和提交器写好。
+
+### 8.2 改动：`RULE_PLANS` 加一条 `trend_follow` SELL（11-19 起生效）
+
+- **改了什么**：`scripts/live_daily.py` 的 `RULE_PLANS` 从 1 条变成 2 条，新加
+  `{"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"}`。
+  和原来的 BUY 规则用同一模板、同一阈值，只是方向相反（12h 动量 < −1% 时 SELL）。
+- **为什么**：1 条规则 × 2 个资产 = 每天 2 个信号，11-18 到 11-29 共 12 天刚好 24 个，
+  漏一天就达不到 `plan.md` 的 ≥ 24 目标。改后每天 4 个，余量足够。
+- **为什么没用 B 线的 `rule_combo_v1`**：它是两条件组合（动量 + 成交量 z），
+  不是 planner 模板，无法直接变成 `SignalPlan`。
+- **从哪天生效**：11-19 的 run。11-18 的数据集已经按旧代码算了 `processing_code_hash`，
+  所以当天不改。报告里实盘信号按 `plan_hash` 区分两条规则即可。
+- **对其他人的影响**：**无**。`RULE_PLANS` 只被 `live_daily.py` 用；I2 回放
+  （`scripts/i1_replay_all.py`）有自己的 rule 源，已有的 104 个信号和 E1–E4 数字不变。
+  `tests/test_live_daily.py` 按 `资产数 × 规则数` 断言，不需要改。
+- **决定：11-24 不切到 LLM 生成计划**（11-18 定）。`plan.md` 原计划 11-24 起切换，但这需要每天跑一次模型，
+  目前没有安排，而且会在实盘最后几天加一个可能出错的环节。实盘全程用固定 rule plan，报告写明
+  「实盘全部是 rule-plan 信号，验证的是管线，不构成 LLM agent 的实盘证据」；LLM 端到端只有 I1 的 1 个信号。
+
+### 8.3 每日流程
+
+两个包装脚本在 `scripts/` 里：`i3_publish_day.sh`（推公开仓库）和 `i3_send.sh`（签名发送）。
+
+```bash
+# 1. 抓数据、出信号（有缓存时只补增量；首日从零抓 2,896 次请求用了约 2 小时）
+ETH_RPC_URL=https://eth.drpc.org .venv/bin/python -m scripts.live_daily \
+    --provider drpc --entry-delay 600
+# 2. 发布 bundle 到公开仓库，得到按 commit SHA 固定的地址
+zsh scripts/i3_publish_day.sh <day>
+# 3. 签名发送（先 dry-run）
+zsh scripts/i3_send.sh <day> <base>           # dry run
+zsh scripts/i3_send.sh <day> <base> --send
+```
+
+- **时间窗口**：entry = `live_daily` 开始时的主网 head + `--entry-delay`。抓数据的时间
+  也算在里面，所以用 600（约 2 小时）而不是默认 300。提交器在主网 head 距 entry 不足
+  10 块时拒绝发送。
+- **数据源**：用公共 dRPC。缓存 `runs/i3/cache.sqlite` 按 `(provider, 查询)` 存，
+  查询落在固定的 100 块网格上，所以第二天起只需补约 7,200 块的增量（约 580 次请求）。
+  **换 provider 会让缓存失效**，所以全程固定用 dRPC。
+- **Alchemy**：免费档 `eth_getLogs` 每次最多 10 块，用它抓数据请求量是 10 倍，所以不用来抓。
+  key 存在 `~/.msbd5017/mainnet_rpc.env`（和私钥分开），用于发送前查主网 head、
+  以及验证时作为第二家独立数据源。
+- **公开地址**：bundle 推到 [`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data)
+  的 `live/<day>/bundles/`，`manifest_uri` 用 `raw.githubusercontent.com/.../<commit SHA>/live`。
+  用 SHA 而不是分支名，地址指向的内容就不能再改。这解决了 `remaining_todo.md` §6 第 10 条。
+
+- **发送要持钥人本人跑**：`i3_send.sh` 会 `source ~/.msbd5017/sepolia_deployer.env`，
+  私钥只交给 `cast`。Claude Code 读不到这个文件（权限拦截），推公开仓库也被拦过，
+  所以第 2、3 步目前由张歆洁在自己的终端里运行。
+- **11-18 遇到的问题**：公共 dRPC 断线 4 次（`OSError after 4 attempts`），每次重跑都从缓存
+  续抓、不丢数据。重跑会重新读主网 head，所以 entry 也会顺延；一个 UTC 日只能有一个
+  `signals.json`，中断留下的半成品目录（没有 `signals.json`）删掉即可。
