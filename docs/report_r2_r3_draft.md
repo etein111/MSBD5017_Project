@@ -1,5 +1,7 @@
 # Report drafts: R2 Related Work and R3 Trust Model and System Design
 
+> **Superseded 2026-11-18.** Merged into `report/R2_related_work.md` and `report/R3_trust_model.md`, with every source checked. Edit those files, not this one; this draft is kept for history.
+
 Owner: 张歆洁 · first draft 2026-11-15 · status: **draft, not yet reviewed by the group**
 
 How to use this file:
