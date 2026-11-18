@@ -122,7 +122,7 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
 
 完整表格与复现命令见 `sepolia_deployment.md` 的 *First commitment*。
 
-**顺带修了验证器 CLI 的一个 bug（请张沛复核）：** `verifier.cli verify --bundle` 原来按 `Path` 解析，`https://` 会被吞成 `https:/`，所以任何公开 URL 上的 bundle 都验不了（C7 用的是本地目录，没碰到）。`verifier/cli.py` 改为按字符串传入，`Bundle.open` 本来就支持 https；加了回归测试 `test_verify_keeps_an_https_bundle_url_intact`（不带修复时失败）。
+**顺带修了验证器 CLI 的一个 bug：** `verifier.cli verify --bundle` 原来按 `Path` 解析，`https://` 会被吞成 `https:/`，所以任何公开 URL 上的 bundle 都验不了（C7 用的是本地目录，没碰到）。`verifier/cli.py` 改为按字符串传入，`Bundle.open` 本来就支持 https；加了回归测试 `test_verify_keeps_an_https_bundle_url_intact`（不带修复时失败）。
 
 起始日比计划（11-16）晚两天：要等合约部署（11-17）和提交器写好。
 
@@ -140,8 +140,9 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
 - **对其他人的影响**：**无**。`RULE_PLANS` 只被 `live_daily.py` 用；I2 回放
   （`scripts/i1_replay_all.py`）有自己的 rule 源，已有的 104 个信号和 E1–E4 数字不变。
   `tests/test_live_daily.py` 按 `资产数 × 规则数` 断言，不需要改。
-- **没有改的**：`plan.md` 原定 11-24 起切到 LLM 生成计划。这需要叶川每天跑一次模型，
-  目前没有安排；如不切，报告写成「实盘全部是 rule-plan 信号，不构成 LLM agent 的实盘证据」。
+- **决定：11-24 不切到 LLM 生成计划**（11-18 定）。`plan.md` 原计划 11-24 起切换，但这需要每天跑一次模型，
+  目前没有安排，而且会在实盘最后几天加一个可能出错的环节。实盘全程用固定 rule plan，报告写明
+  「实盘全部是 rule-plan 信号，验证的是管线，不构成 LLM agent 的实盘证据」；LLM 端到端只有 I1 的 1 个信号。
 
 ### 8.3 每日流程
 

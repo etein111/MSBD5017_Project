@@ -49,7 +49,7 @@
 | 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | 🟡 进行中（2 / 24） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个，到 11-29 预计约 46 个。每日流程见 `sepolia_handoff.md` §8.3 |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
-| 4 | R2 Related work / R3 信任模型定稿 | 🟡 已合稿（11-18），待组内审阅 | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
+| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
 | 6 | 实盘汇总表（供 R4/R5 引用） | ⬜ 建议 | 每天跑完把所有实盘信号汇总到 `eval/results/live/`（信号数、verdict、gas、承诺比 entry 提前多少、已到期信号的收益），张沛/叶川直接引用，不用等实盘结束 |
 | 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
@@ -65,12 +65,12 @@
 | 11-16 | `metrics_table.json` 进实盘 `files[]`（§2 第 2 条）；核对 `borrow_rate` 标度（§4 第 2 条）；查清 `liquidity_change` −54% 是局部深度效应（§6 第 12 条） | `ebcadfd`、`a9610f5` |
 | 11-17 | **Sepolia 部署两份 `SignalLedger`**（代张沛跑，读链核对）；**写链上提交器** `CastSubmitter` + `commit_live.py`（11 条测试，含 anvil 真合约端到端）；发现跨链区块号比较问题并交给张沛（已修） | `docs/sepolia_deployment.md`、`docs/sepolia_handoff.md` §6–§7 |
 | 11-18 | **I3 实盘第 1 天**：生成 WETH/WBTC 两个信号 → bundle 公开到 `msbd5017-data/live/2026-11-18/`（按 commit SHA 固定地址）→ 两笔真实承诺上 Sepolia live ledger（trial 1/2）→ 用公开 bundle 端到端验证，**两条都是 `complete`**，L1 全量 2,896/2,896 | `docs/sepolia_deployment.md` *First commitment*、`sepolia_handoff.md` §8.1 |
-| 11-18 | 修验证器 CLI：`--bundle` 收 https 地址会丢一个 `/`，公开 bundle 都验不了（请张沛复核） | `d4e3a12` |
+| 11-18 | 修验证器 CLI：`--bundle` 收 https 地址会丢一个 `/`，公开 bundle 都验不了 | `d4e3a12` |
 | 11-18 | `RULE_PLANS` 加 `trend_follow` SELL（11-19 起每天 4 个信号）；每日脚本 `scripts/i3_publish_day.sh`、`scripts/i3_send.sh`；每日流程与踩坑写进 handoff | `e66e1c2`、`sepolia_handoff.md` §8.2–§8.3 |
 | 11-18 | **R2/R3 合进报告**：逐篇核对 8 篇文献原文，写成 `report/R2_related_work.md` 与 `report/R3_trust_model.md` | 见 §2 第 4 条 |
 | 11-18 | 顺带关掉的跨线条目：起始日与节奏（§4 第 5 条）、`manifest_uri` 是本地路径（§6 第 10 条）、`agent` 地址是占位符（§6 第 11 条） | 见各条 |
 
-11-17 及以前的已在 main；11-18 的几行在分支 `xinjie/i3-live`（已推送，未合入 main）。
+以上全部已在 main（11-18 的几行经 `xinjie/i3-live` 合入）。
 
 ### 张沛（Track C · I2 · I4 · I5 · R1/R4）
 
@@ -115,7 +115,7 @@
 2. **叶川**：合入 I1 分支 → 用 rule 源跑真实回放 → 交接 run records。
 3. **张沛**：拿 run records 跑 I2 → 出 E1/E2/E3 表。
 4. ~~**张歆洁**：启动 I3 每日实盘~~（✅ 11-18 已开始，首笔验证 `complete`）→ 每天跑到 11-29。
-5. **叶川 + 张沛**：R5 / R4 填数字；~~**张歆洁**：R2/R3 合稿~~（✅ 11-18 已合稿，待审阅）。
+5. **叶川 + 张沛**：R5 / R4 填数字；~~**张歆洁**：R2/R3 合稿~~（✅ 11-18 已合稿）。
 
 ## 6. I1 真实运行（作业 782414）暴露的问题
 
