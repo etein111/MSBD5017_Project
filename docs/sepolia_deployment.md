@@ -216,12 +216,9 @@ signals. Cumulative live commitments: 10 (trial 1–10).
 retry) failed in under a second with `MISSING_MANIFEST`. The cause was not the bundle: every
 manifest returned HTTP 200 to curl, and the failing request died with
 `httpx.ReadError: [SSL] record layer failure` from this machine to
-`raw.githubusercontent.com` (2 of 30 manifest loads failed in a loop test). `HttpStore.read`
-maps any transport error to `MissingArtifact`, which is correct — "could not check",
-not "fabricated" — but one dropped connection discards the run. Each failed signal passed
-on a rerun 30 s later; the failed logs are kept as `*.try1.log` / `*.retry1.log` in
-`runs/i3/2026-11-20/verify/`. A bounded retry on transport errors only (404 still fails
-at once) in `HttpStore.read` would avoid this; not changed here because it is Track C code.
+`raw.githubusercontent.com` (2 of 30 manifest loads failed in a loop test). Each failed
+signal passed on a rerun 30 s later; the failed logs are kept as `*.try1.log` /
+`*.retry1.log` in `runs/i3/2026-11-20/verify/`.
 
 The 11-18 commands, for reference:
 
