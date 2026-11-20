@@ -159,6 +159,69 @@ Running it exposed a CLI bug, fixed on the same branch: `verify --bundle` was pa
 URL (C7 used a local directory and never hit it). `--bundle` is now passed through as a
 string; regression test `test_verify_keeps_an_https_bundle_url_intact`.
 
+### I3 day 2 (2026-11-19): four commitments, all `complete`
+
+First day with both rules (`trend_follow` BUY and SELL, θ=0.01) on both assets. Mainnet
+cutoff `26447200` (hash `0x063e629f…`), entry `26447982`, horizon end `26455182`; the
+mainnet head was `26447412` before the first send, 570 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/c4bfc0f1aa086e3cf35634c9a74982442a3dee7a/live/2026-11-19/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | **BUY** (+1.90%) | [`0x1595191d…`](https://sepolia.etherscan.io/tx/0x1595191da5b1bb2eb73644a874432bb7da6eaf3bde30d7b6c8a0111fd663ff7f) | `12166773` | 3 | 1,034,185 | `complete` |
+| WETH SELL | HOLD (+1.90%) | [`0x9cad45a3…`](https://sepolia.etherscan.io/tx/0x9cad45a38cdaa1375f80305e82d8e99cfb0443c9b7c1364a1e4cf8ebf754eb9e) | `12166774` | 4 | 1,034,173 | `complete` |
+| WBTC BUY | HOLD (+0.43%) | [`0x59645323…`](https://sepolia.etherscan.io/tx/0x59645323a4b21ad2d02740894ebb7d8ae4001fa4185bbbf4872ae38083f029d1) | `12166775` | 5 | 1,034,173 | `complete` |
+| WBTC SELL | HOLD (+0.43%) | [`0x80989d81…`](https://sepolia.etherscan.io/tx/0x80989d81f3b8d61c7081d609c204380dcbcc4507a202131e919d020ac5013d15) | `12166776` | 6 | 1,034,173 | `complete` |
+
+Commitments landed 2,557–2,593 s after the cutoff timestamp (L0 needs 768 s). All four
+verified from the public bundles, L1 full re-fetch 2,896 / 2,896 with Alchemy (A) and dRPC
+(B), `independent=true`; about 48 minutes per signal. WETH BUY is the first non-HOLD live
+signal.
+
+**Indexing changed.** `index --deploy-block 12153590` now fails on the public publicnode
+Sepolia RPC with `pruned history unavailable` (sepolia.drpc.org and rpc.sepolia.org fail
+too). Index only the blocks the day's commitments landed in, taken from
+`commit_live.out.json`; the scan still reports `0 duplicates` for that range:
+
+```bash
+python -m verifier.cli index --rpc-settlement https://ethereum-sepolia-rpc.publicnode.com \
+    --rpc-data-a "$ETH_RPC_URL" --data-chain-id 1 --settlement-chain-id 11155111 \
+    --address 0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17 --deploy-block 12166773 \
+    --to-block 12166776 --out events.jsonl
+```
+
+A full rescan from the deploy block (to show no other commitment shares a `signal_id`)
+needs an archive Sepolia RPC; the on-chain `signal_id` uniqueness check already rejects a
+duplicate commit, so this only affects the independent re-check.
+
+### I3 day 3 (2026-11-20): four commitments, all `complete`
+
+Mainnet cutoff `26453200`, entry `26454034`, horizon end `26461234`; the mainnet head was
+`26453650` before the first send, 384 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−3.93%) | [`0x25c2c5f9…`](https://sepolia.etherscan.io/tx/0x25c2c5f91ad44b3ff0af4925ae453da1abc6980142f1bdcaca69b9544d8b88f9) | `12172784` | 7 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−3.93%) | [`0xd602e1ba…`](https://sepolia.etherscan.io/tx/0xd602e1ba15d4217956887745b26dea09b628e3a9d8a0a4974cf3f4ad7274d971) | `12172785` | 8 | 1,034,173 | `complete` |
+| WBTC BUY | HOLD (−3.46%) | [`0xeb010e5c…`](https://sepolia.etherscan.io/tx/0xeb010e5c4d923ef7077fdc3e9046275ddaf583c1d0ed3b99c4fdfc05435e25bb) | `12172786` | 9 | 1,034,185 | `complete` |
+| WBTC SELL | **SELL** (−3.46%) | [`0xed01a719…`](https://sepolia.etherscan.io/tx/0xed01a719af621b68ad65b427729f44f733fda48ffb0d9f3b06a8f88ded484dc2) | `12172787` | 10 | 1,034,185 | `complete` |
+
+Commitments landed 5,437–5,473 s after the cutoff timestamp (L0 needs 768 s). Same
+verification setup as day 2 (public bundles, index over blocks `12172784..12172787`,
+full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC, `independent=true`). First live SELL
+signals. Cumulative live commitments: 10 (trial 1–10).
+
+**Transient `MISSING_MANIFEST`.** Five verify runs (three on the first pass, two on the
+retry) failed in under a second with `MISSING_MANIFEST`. The cause was not the bundle: every
+manifest returned HTTP 200 to curl, and the failing request died with
+`httpx.ReadError: [SSL] record layer failure` from this machine to
+`raw.githubusercontent.com` (2 of 30 manifest loads failed in a loop test). Each failed
+signal passed on a rerun 30 s later; the failed logs are kept as `*.try1.log` /
+`*.retry1.log` in `runs/i3/2026-11-20/verify/`.
+
+The 11-18 commands, for reference:
+
 ```bash
 B=https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles
 python -m verifier.cli index --rpc-settlement https://ethereum-sepolia-rpc.publicnode.com \

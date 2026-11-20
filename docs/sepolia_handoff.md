@@ -144,6 +144,36 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
   目前没有安排，而且会在实盘最后几天加一个可能出错的环节。实盘全程用固定 rule plan，报告写明
   「实盘全部是 rule-plan 信号，验证的是管线，不构成 LLM agent 的实盘证据」；LLM 端到端只有 I1 的 1 个信号。
 
+### 8.2a 第二天（11-19）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26447200` / `26447982` / `26455182` |
+| 信号 | 4 个：WETH BUY 规则 → **BUY**（12h 动量 +1.90%，实盘第一个非 HOLD），其余 3 个 HOLD（WETH SELL；WBTC 动量 +0.43%，BUY/SELL 都未触发） |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/c4bfc0f1aa086e3cf35634c9a74982442a3dee7a/live/2026-11-19/bundles/` |
+| 承诺交易 | Sepolia 块 12166773–12166776，trial 3–6，详见 `sepolia_deployment.md` 的 *I3 day 2* |
+| 发送前主网 head | `26447412`，距 entry 570 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，L1 全量 2,896/2,896，Alchemy + dRPC，每条约 48 分钟 |
+
+累计实盘承诺 6 个（11-18 两个，11-19 四个）。
+
+**验证时 `index` 的改动**：公共 Sepolia RPC（publicnode）已裁掉部署块 12153590 附近的旧日志，
+从部署块开始索引会报 `pruned history unavailable`。改为只索引当天承诺所在的块
+（从 `commit_live.out.json` 取 `block`），命令见 `sepolia_deployment.md`。
+
+### 8.2b 第三天（11-20）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26453200` / `26454034` / `26461234` |
+| 信号 | 4 个：两条 SELL 规则都触发 → **WETH SELL**（12h 动量 −3.93%）、**WBTC SELL**（−3.46%），实盘第一批 SELL；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/` |
+| 承诺交易 | Sepolia 块 12172784–12172787，trial 7–10，详见 `sepolia_deployment.md` 的 *I3 day 3* |
+| 发送前主网 head | `26453650`，距 entry 384 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19 |
+
+累计实盘承诺 10 个（trial 1–10）：BUY 1、SELL 2、HOLD 7。
+
 ### 8.3 每日流程
 
 两个包装脚本在 `scripts/` 里：`i3_publish_day.sh`（推公开仓库）和 `i3_send.sh`（签名发送）。
@@ -161,7 +191,8 @@ zsh scripts/i3_send.sh <day> <base> --send
 
 - **时间窗口**：entry = `live_daily` 开始时的主网 head + `--entry-delay`。抓数据的时间
   也算在里面，所以用 600（约 2 小时）而不是默认 300。提交器在主网 head 距 entry 不足
-  10 块时拒绝发送。
+  10 块时拒绝发送。**第 1 步跑完后要在 entry 前约 1.5 小时内做完第 2、3 步**，
+  错过了这批就作废（提交器会拒绝），只能删掉当天目录重跑。
 - **数据源**：用公共 dRPC。缓存 `runs/i3/cache.sqlite` 按 `(provider, 查询)` 存，
   查询落在固定的 100 块网格上，所以第二天起只需补约 7,200 块的增量（约 580 次请求）。
   **换 provider 会让缓存失效**，所以全程固定用 dRPC。
