@@ -194,6 +194,35 @@ A full rescan from the deploy block (to show no other commitment shares a `signa
 needs an archive Sepolia RPC; the on-chain `signal_id` uniqueness check already rejects a
 duplicate commit, so this only affects the independent re-check.
 
+### I3 day 3 (2026-11-20): four commitments, all `complete`
+
+Mainnet cutoff `26453200`, entry `26454034`, horizon end `26461234`; the mainnet head was
+`26453650` before the first send, 384 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−3.93%) | [`0x25c2c5f9…`](https://sepolia.etherscan.io/tx/0x25c2c5f91ad44b3ff0af4925ae453da1abc6980142f1bdcaca69b9544d8b88f9) | `12172784` | 7 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−3.93%) | [`0xd602e1ba…`](https://sepolia.etherscan.io/tx/0xd602e1ba15d4217956887745b26dea09b628e3a9d8a0a4974cf3f4ad7274d971) | `12172785` | 8 | 1,034,173 | `complete` |
+| WBTC BUY | HOLD (−3.46%) | [`0xeb010e5c…`](https://sepolia.etherscan.io/tx/0xeb010e5c4d923ef7077fdc3e9046275ddaf583c1d0ed3b99c4fdfc05435e25bb) | `12172786` | 9 | 1,034,185 | `complete` |
+| WBTC SELL | **SELL** (−3.46%) | [`0xed01a719…`](https://sepolia.etherscan.io/tx/0xed01a719af621b68ad65b427729f44f733fda48ffb0d9f3b06a8f88ded484dc2) | `12172787` | 10 | 1,034,185 | `complete` |
+
+Commitments landed 5,437–5,473 s after the cutoff timestamp (L0 needs 768 s). Same
+verification setup as day 2 (public bundles, index over blocks `12172784..12172787`,
+full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC, `independent=true`). First live SELL
+signals. Cumulative live commitments: 10 (trial 1–10).
+
+**Transient `MISSING_MANIFEST`.** Five verify runs (three on the first pass, two on the
+retry) failed in under a second with `MISSING_MANIFEST`. The cause was not the bundle: every
+manifest returned HTTP 200 to curl, and the failing request died with
+`httpx.ReadError: [SSL] record layer failure` from this machine to
+`raw.githubusercontent.com` (2 of 30 manifest loads failed in a loop test). `HttpStore.read`
+maps any transport error to `MissingArtifact`, which is correct — "could not check",
+not "fabricated" — but one dropped connection discards the run. Each failed signal passed
+on a rerun 30 s later; the failed logs are kept as `*.try1.log` / `*.retry1.log` in
+`runs/i3/2026-11-20/verify/`. A bounded retry on transport errors only (404 still fails
+at once) in `HttpStore.read` would avoid this; not changed here because it is Track C code.
+
 The 11-18 commands, for reference:
 
 ```bash

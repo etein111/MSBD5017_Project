@@ -161,6 +161,25 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
 从部署块开始索引会报 `pruned history unavailable`。改为只索引当天承诺所在的块
 （从 `commit_live.out.json` 取 `block`），命令见 `sepolia_deployment.md`。
 
+### 8.2b 第三天（11-20）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26453200` / `26454034` / `26461234` |
+| 信号 | 4 个：两条 SELL 规则都触发 → **WETH SELL**（12h 动量 −3.93%）、**WBTC SELL**（−3.46%），实盘第一批 SELL；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/` |
+| 承诺交易 | Sepolia 块 12172784–12172787，trial 7–10，详见 `sepolia_deployment.md` 的 *I3 day 3* |
+| 发送前主网 head | `26453650`，距 entry 384 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19 |
+
+累计实盘承诺 10 个（trial 1–10）：BUY 1、SELL 2、HOLD 7。
+
+**给张沛：验证器 HTTP 下载没有重试。** 今天 5 次验证在下载 manifest 的第一个请求就失败
+（`[SSL] record layer failure`，本机到 `raw.githubusercontent.com` 偶发断线），被判
+`MISSING_MANIFEST`，隔 30 秒重跑都过了。判"无法检查"本身是对的，但一次断线就白跑一轮。
+建议在 `verifier/store.py` 的 `HttpStore.read` 里对传输错误重试 2–3 次（404 仍立即失败）。
+C 线代码，等你决定。
+
 ### 8.3 每日流程
 
 两个包装脚本在 `scripts/` 里：`i3_publish_day.sh`（推公开仓库）和 `i3_send.sh`（签名发送）。
