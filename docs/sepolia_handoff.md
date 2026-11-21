@@ -174,6 +174,23 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
 
 累计实盘承诺 10 个（trial 1–10）：BUY 1、SELL 2、HOLD 7。
 
+### 8.2c 第四天（11-21）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26461000` / `26461799` / `26468999` |
+| 信号 | 4 个：两条 SELL 规则再次触发 → **WETH SELL**（12h 动量 −6.02%）、**WBTC SELL**（−5.86%）；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/3ae42100551ce0312a04e4a037ac8a4582ac87ab/live/2026-11-21/bundles/` |
+| 承诺交易 | Sepolia 块 12179813–12179818，trial 11–14，详见 `sepolia_deployment.md` 的 *I3 day 4* |
+| 发送前主网 head | `26461319`，距 entry 480 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19 |
+
+累计实盘承诺 14 个（trial 1–14）：BUY 1、SELL 4、HOLD 9。
+
+**验证要一条一条跑。** 这天先并行跑了两条，1 小时 44 分后都以 `DATA_UNAVAILABLE` 失败：
+39 个 envelope 请求拿到 `503`（多数是 dRPC，少数 Alchemy），是 provider 限流，不是数据不一致。
+改成串行后每条一次通过（37–64 分钟）。
+
 ### 8.3 每日流程
 
 **实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、
