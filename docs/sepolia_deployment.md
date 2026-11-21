@@ -220,6 +220,31 @@ manifest returned HTTP 200 to curl, and the failing request died with
 signal passed on a rerun 30 s later; the failed logs are kept as `*.try1.log` /
 `*.retry1.log` in `runs/i3/2026-11-20/verify/`.
 
+### I3 day 4 (2026-11-21): four commitments, all `complete`
+
+Mainnet cutoff `26461000` (hash `0x2245ea9b…`), entry `26461799`, horizon end `26468999`; the
+mainnet head was `26461319` before the first send, 480 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/3ae42100551ce0312a04e4a037ac8a4582ac87ab/live/2026-11-21/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−6.02%) | [`0x15be62ed…`](https://sepolia.etherscan.io/tx/0x15be62ed3e626eaab731f9addd7d0cbf6a5c55d2588c0b9d5b40cfece029d20c) | `12179813` | 11 | 1,034,173 | `complete` |
+| WETH SELL | **SELL** (−6.02%) | [`0x14c9f071…`](https://sepolia.etherscan.io/tx/0x14c9f0710b15119a5b1cb27d252c8a4a42371f7f0e9bb4df3765db49b51f18a5) | `12179814` | 12 | 1,034,173 | `complete` |
+| WBTC BUY | HOLD (−5.86%) | [`0x9d38170c…`](https://sepolia.etherscan.io/tx/0x9d38170cb935de57b4b0ca89d58ab9f59f3ba0c9538dcd8d09297e747c7ad82f) | `12179816` | 13 | 1,034,185 | `complete` |
+| WBTC SELL | **SELL** (−5.86%) | [`0x5d8a8272…`](https://sepolia.etherscan.io/tx/0x5d8a827290e627d09a4a677f46b190add9002d021ba531d22ba5e3fe2e04778a) | `12179818` | 14 | 1,034,185 | `complete` |
+
+Commitments landed 3,889–3,961 s after the cutoff timestamp (L0 needs 768 s). Same
+verification setup as day 2 (public bundles, index over blocks `12179813..12179818`, 4
+commitments, 0 duplicates; full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC,
+`independent=true`). Cumulative live commitments: 14 (trial 11–14 today).
+
+**Run the verifier one signal at a time.** The first pass ran two signals in parallel; after
+1 h 44 min both ended `FAILED (DATA_UNAVAILABLE)`, with 39 envelope checks hitting
+`503 Service Unavailable` (mostly dRPC, a few Alchemy). L0 passed and no envelope mismatched;
+the providers were refusing load. Run one at a time, each signal passed on its first try
+(64, 45, 38 and 37 min). The failed logs are kept as
+`*.parallel1.log` in `runs/i3/2026-11-21/verify/`.
+
 The 11-18 commands, for reference:
 
 ```bash
