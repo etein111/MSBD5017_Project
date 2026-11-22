@@ -245,6 +245,32 @@ the providers were refusing load. Run one at a time, each signal passed on its f
 (64, 45, 38 and 37 min). The failed logs are kept as
 `*.parallel1.log` in `runs/i3/2026-11-21/verify/`.
 
+### I3 day 5 (2026-11-22): four commitments, all `complete`
+
+Mainnet cutoff `26467900` (hash `0xf4271034…`), entry `26468711`, horizon end `26475911`; the
+mainnet head was `26468371` before the first send, 340 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/2e2cf0d464894097615e803bb2c6db5f99d78b39/live/2026-11-22/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−1.74%) | [`0x723c0967…`](https://sepolia.etherscan.io/tx/0x723c0967da3935a306df4029067c8e9d54dd4e269ae7ec3ec4cbc3293541055b) | `12186545` | 15 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−1.74%) | [`0x52249d15…`](https://sepolia.etherscan.io/tx/0x52249d15b62d6daa6379785a2f620cfcef817c482e0b21d80d9e1867284e2390) | `12186546` | 16 | 1,034,173 | `complete` |
+| WBTC BUY | HOLD (−1.67%) | [`0x17b85eea…`](https://sepolia.etherscan.io/tx/0x17b85eea2e207d8f95c35afa157222ba30f5d512490b8009f5ab5387bae74007) | `12186547` | 17 | 1,034,173 | `complete` |
+| WBTC SELL | **SELL** (−1.67%) | [`0xaca391e3…`](https://sepolia.etherscan.io/tx/0xaca391e3311c19562998679bbe6c7e8241490680b37ff887fa6b43087039ebad) | `12186548` | 18 | 1,034,185 | `complete` |
+
+Commitments landed 5,689–5,725 s after the cutoff timestamp (L0 needs 768 s). Same
+verification setup as day 2 (public bundles, index over blocks `12186545..12186548`, 4
+commitments, 0 duplicates; full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC,
+`independent=true`), run one signal at a time (38, 37, 45 and 43 min); no `503`.
+Cumulative live commitments: 18 (trial 15–18 today).
+
+WBTC BUY failed three times in a row with `MISSING_MANIFEST` before passing on the fourth
+run. Same cause as 11-20: loading the manifest died with `httpx.ReadError: [SSL] record
+layer failure` to `raw.githubusercontent.com`, while the remote manifest matched the local
+file byte for byte (SHA-256) and returned HTTP 200 to curl. In a loop test 3 of 15 manifest
+loads failed. The failed logs are kept as `WBTC-0-trend_follow.try{1,2,3}.log` in
+`runs/i3/2026-11-22/verify/`.
+
 The 11-18 commands, for reference:
 
 ```bash

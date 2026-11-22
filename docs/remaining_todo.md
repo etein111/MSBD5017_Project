@@ -1,6 +1,6 @@
 # 剩余待办与分工（2026-11-15 快照）
 
-> **2026-11-21 更新：** I3 实盘已跑 4 天（11-18 ~ 11-21），累计 14 个真实承诺（trial 1–14），全部验证 `complete`。实盘**跑到 11-28**（最后一批在 11-29 截止前到期），预计共 42 个。
+> **2026-11-22 更新：** I3 实盘已跑 5 天（11-18 ~ 11-22），累计 18 个真实承诺（trial 1–18），全部验证 `complete`。实盘**跑到 11-28**（最后一批在 11-29 截止前到期），预计共 42 个。
 
 > **2026-11-18 更新：** I3 实盘已开始。首笔真实承诺（WETH、WBTC 各 1 条，live ledger，trial 1/2）已上 Sepolia，bundle 公开在 `msbd5017-data` 的 `live/2026-11-18/`；11-19 起每天 4 个信号。详见 `docs/sepolia_handoff.md` §8。
 
@@ -20,7 +20,7 @@
 三条线的代码本体都已完成；I1 已合入 main 并由叶川跑过 rule/LLM 两版；Sepolia 两份
 合约已部署（11-17）。**张沛这条线（I2/I4/I5/R1/R4）的实跑与数字已于 11-17 完成**，
 剩下的是 Etherscan 源码验证（缺 key）。**I3 实盘 11-18 已开始**，首笔 2 个信号已上链并端到端验证为
-`complete`；之后每天 4 个信号跑到 11-28（截至 11-21 已 14 个）。逐行状态见 §2 与 §4。
+`complete`；之后每天 4 个信号跑到 11-28（截至 11-22 已 18 个）。逐行状态见 §2 与 §4。
 
 ## 1. 时间点（今天 11-15）
 
@@ -48,7 +48,7 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | 🟡 进行中（14 / 24，跑到 11-28 预计 42） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19、11-20、11-21 各 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2c）。**跑到 11-28**：24h horizon，11-29 的信号到截止日还没到期，所以 11-28 是最后一天，共 42 个。每日流程见 `sepolia_handoff.md` §8.3 |
+| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | 🟡 进行中（18 / 24，跑到 11-28 预计 42） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-22 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2d）。**跑到 11-28**：24h horizon，11-29 的信号到截止日还没到期，所以 11-28 是最后一天，共 42 个。每日流程见 `sepolia_handoff.md` §8.3 |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
