@@ -224,6 +224,8 @@ zsh scripts/i3_publish_day.sh <day>
 # 3. 签名发送（先 dry-run）
 zsh scripts/i3_send.sh <day> <base>           # dry run
 zsh scripts/i3_send.sh <day> <base> --send
+# 4. 逐条验证（串行）后，更新实盘汇总表（补齐新到期信号的价格）
+.venv/bin/python -m scripts.live_summary --fetch-prices
 ```
 
 - **时间窗口**：entry = `live_daily` 开始时的主网 head + `--entry-delay`。抓数据的时间

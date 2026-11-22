@@ -67,6 +67,12 @@ Three claims, each tied to the artifact that supports it.
   significance claim is made.
 * **Committed, not reconstructed, metrics.** L2 replays the committed table; re-deriving
   it from the raw envelopes is future work and a strictly stronger check.
+* **Verified is not the same as well defined.** A metric with a misleading definition
+  replays perfectly. `liquidity_depth_usd` counts only the liquidity in the band around
+  the current price tick, so `liquidity_change` measures *local* depth, not liquidity
+  providers entering or leaving. In one in-sample WETH window it falls 54% while
+  liquidity providers' net position barely moves: the price rose 3% (about 300 ticks)
+  and left the concentrated range (§3, `docs/data_dictionary.md`).
 * **Bounded hypothesis space.** The seven-template catalogue makes `plan_hash` an
   enumerable space, which is what makes the trial count defensible — but it also bounds
   the strategies the agent can express.

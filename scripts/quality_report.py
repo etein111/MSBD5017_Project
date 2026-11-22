@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sqlite3
 import sys
 from collections import Counter
@@ -12,6 +13,7 @@ from contextlib import closing
 from decimal import Decimal
 from pathlib import Path
 
+from agent.metrics import PoolSnapshot
 from agent.metrics.base import borrow_rate, liquidity_depth_usd, spot_price
 from data.quality import POOLS, DecodedInputs, decode_inputs
 from schemas.envelope import DataEnvelope
@@ -32,6 +34,11 @@ def _config(db: sqlite3.Connection) -> tuple[int, int]:
         raise ValueError("missing B1 configuration")
     _, start, end, *_ = json.loads(row[0])
     return start, end
+
+
+def _tick(snapshot: PoolSnapshot) -> int:
+    """Uniswap V3 tick of a sample: ``floor(log_1.0001(raw price))``, for diagnostics."""
+    return math.floor(2 * math.log(snapshot.sqrt_price_x96 / 2**96) / math.log(1.0001))
 
 
 def _envelopes(db: sqlite3.Connection) -> Iterator[DataEnvelope]:
@@ -81,6 +88,14 @@ def check_asset(
     depth = [liquidity_depth_usd(snapshot) for snapshot in decoded.snapshots]
     jump_at = max(range(len(jumps)), key=jumps.__getitem__, default=None)
     depth_at = max(range(len(depth)), key=depth.__getitem__)
+    # liquidity_depth_usd is local depth (the band around the current tick), so a
+    # large depth move is usually the price leaving a concentrated range, not LPs
+    # leaving. Report the price move at the same step so the two can be read
+    # together; not a failure, because JIT liquidity moves depth legitimately too.
+    depth_moves = [
+        abs(b / a - 1) if a else Decimal(0) for a, b in zip(depth, depth[1:], strict=False)
+    ]
+    depth_jump_at = max(range(len(depth_moves)), key=depth_moves.__getitem__, default=None)
     summary = {
         "snapshots": len(decoded.snapshots),
         "swaps": len(swaps),
@@ -102,6 +117,19 @@ def check_asset(
         "depth_usd_median": f"{sorted(depth)[len(depth) // 2]:.0f}",
         "depth_usd_max": f"{max(depth):.0f}",
         "depth_usd_max_block": decoded.snapshots[depth_at].block_number,
+        "max_depth_move": f"{max(depth_moves, default=Decimal(0)):.4%}",
+        "max_depth_move_block": (
+            None if depth_jump_at is None else decoded.snapshots[depth_jump_at + 1].block_number
+        ),
+        "price_move_at_max_depth_move": (
+            None if depth_jump_at is None
+            else f"{prices[depth_jump_at + 1] / prices[depth_jump_at] - 1:+.4%}"
+        ),
+        "tick_move_at_max_depth_move": (
+            None if depth_jump_at is None
+            else _tick(decoded.snapshots[depth_jump_at + 1])
+            - _tick(decoded.snapshots[depth_jump_at])
+        ),
         "borrow_apr_min": f"{min(rates):.4%}",
         "borrow_apr_max": f"{max(rates):.4%}",
     }

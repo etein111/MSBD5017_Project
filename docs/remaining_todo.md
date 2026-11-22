@@ -53,7 +53,7 @@
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
-| 6 | 实盘汇总表（供 R4/R5 引用） | ⬜ 建议 | 每天跑完把所有实盘信号汇总到 `eval/results/live/`（信号数、verdict、gas、承诺比 entry 提前多少、已到期信号的收益），张沛/叶川直接引用，不用等实盘结束 |
+| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-22：18 个，全部 `complete`，gas 中位 1,034,179，最少提前 336 块；14 个已到期，方向性 5 个中 2 个命中（样本小且相关，只做描述） |
 | 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
 
 #### 张歆洁已完成（汇总，11-18）
@@ -137,7 +137,7 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | ⬜ 未做：I2 的 104 个决策是 rule 源（θ 来自冻结规则参数），统计它不能回答“模型是否锚定默认 θ”；只有 1 个 LLM 信号，n=1 没有分布可言。要么用 LLM 回放重跑，要么在报告里写成未测（R4 已按未测写） |
 | 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | ✅ 实盘已解决（11-18）：bundle 推到 `arianaxinjie/msbd5017-data` 的 `live/<day>/`，`manifest_uri` 用按 commit SHA 固定的 raw.githubusercontent 地址。I1 回放产物仍是本地 URI |
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | ✅ 实盘已解决（11-18）：链上事件的 agent 就是签名钱包 `0x8703…1471`，全程固定 |
-| 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。待办：R3/R5 写明这是「局部深度」的定义效应；B6 可选加检查（深度跳变时同时看价格/tick 位移） |
+| 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。✅ 11-22 收尾：R3 §3、R5 §6.4 都已写明这是「局部深度」的定义效应；B6 `quality_report.py` 加了诊断项（最大深度变动 + 同步价格/tick 位移，不计失败），结果见 `track_b_acceptance.md` B6 |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
 | 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
 
