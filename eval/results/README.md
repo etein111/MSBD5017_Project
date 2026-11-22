@@ -27,6 +27,10 @@ eval/results/
   reproduction/             I5 clean-room spot check (aggregate + console log)
     summary.json
     run.log
+  live/                     REAL I3 live commitments on Sepolia (rule plans)
+    prices.json             slot0 prices at entry / horizon end, fetched after finality
+    summary.json            one row per signal + aggregates
+    table.md
 ```
 
 ## Commands
@@ -37,6 +41,7 @@ eval/results/
 | real replay (I2) | `python -m eval.replay --runs runs/replay-final --out eval/results/replay` |
 | E4 injection, synthetic | `python -m eval.injection --synthetic` |
 | E4 injection, real bundle | `python -m eval.injection --bundle runs/replay-final/bundles/C/<run_id> --dataset runs/b1/is-dataset-v1 --out eval/results/leakage/injection.json` |
+| I3 live summary | `python -m scripts.live_summary --fetch-prices` (reads `runs/i3/<day>/`; drop `--fetch-prices` to rebuild from the committed `prices.json` only) |
 | I5 clean-room spot check | `python scripts/c7_prepare.py --runs runs/replay-final --out runs/c7 --per-window 6 --stride 8` then `python -m verifier.cli reproduce ... --max-envelopes 16` (exact command in `docs/reproduction_report.md`) |
 
 `leakage/injection.json` is the **real-bundle** measurement: a committed replay bundle
@@ -47,6 +52,13 @@ synthetic ladder still exists for unit tests and is not a result.
 `runs/` is gitignored: the raw run directories are large and belong on the machine
 that produced them. What is committed is the *summary*, plus the seeds and the exact
 command, which is enough to regenerate it.
+
+`live/` is built from the live run directories, not from run records: `eval.replay`
+compares `committed_at_block` with mainnet heights, which is wrong when the commitment
+is on Sepolia. The live table measures commit-before-entry against the mainnet head
+read just before the send, and latency in seconds. Its `prices.json` is the one place
+outcome prices are committed; they are read at exact mainnet heights only after each
+horizon end is finalized, and never enter a bundle.
 
 ## What is **not** in here
 

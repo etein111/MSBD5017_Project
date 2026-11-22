@@ -53,7 +53,7 @@
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、首笔实盘验证结果 |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
-| 6 | 实盘汇总表（供 R4/R5 引用） | ⬜ 建议 | 每天跑完把所有实盘信号汇总到 `eval/results/live/`（信号数、verdict、gas、承诺比 entry 提前多少、已到期信号的收益），张沛/叶川直接引用，不用等实盘结束 |
+| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-22：18 个，全部 `complete`，gas 中位 1,034,179，最少提前 336 块；14 个已到期，方向性 5 个中 2 个命中（样本小且相关，只做描述） |
 | 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
 
 #### 张歆洁已完成（汇总，11-18）
