@@ -117,6 +117,26 @@ def test_quality_report_passes_on_a_complete_backfill(window):
     result = quality_report.report(database)
     assert result["passed"], result
     assert result["WETH"]["swaps"] > 0
+    for asset in ("WETH", "WBTC"):
+        summary = result[asset]
+        assert summary["max_depth_move"].endswith("%")
+        assert summary["max_depth_move_block"] is not None
+        assert isinstance(summary["tick_move_at_max_depth_move"], int)
+
+
+def test_quality_report_tick_matches_uniswap_definition():
+    from agent.metrics import PoolSnapshot
+    from scripts.quality_report import _tick
+
+    def at(sqrt_price_x96):
+        return _tick(PoolSnapshot(1, sqrt_price_x96, 1, 6, 18, False))
+
+    assert at(1 << 96) == 0
+    # Just above / below sqrt(1.0001^100): the tick is the floor of log_1.0001(price).
+    root = (1 << 96) * 1.0001 ** 50
+    assert at(int(root * (1 + 1e-9))) == 100
+    assert at(int(root * (1 - 1e-9))) == 99
+    assert at(int((1 << 96) / 1.0001 ** 50 * (1 + 1e-9))) == -100
 
 
 def test_rule_combo_search_space_and_selection():
