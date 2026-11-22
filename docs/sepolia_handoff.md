@@ -191,6 +191,23 @@ head 记在回执里（`mainnet_head_before_send`），供事后审计。
 39 个 envelope 请求拿到 `503`（多数是 dRPC，少数 Alchemy），是 provider 限流，不是数据不一致。
 改成串行后每条一次通过（37–64 分钟）。
 
+### 8.2d 第五天（11-22）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26467900` / `26468711` / `26475911` |
+| 信号 | 4 个：两条 SELL 规则连续第三天触发 → **WETH SELL**（12h 动量 −1.74%）、**WBTC SELL**（−1.67%）；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/2e2cf0d464894097615e803bb2c6db5f99d78b39/live/2026-11-22/bundles/` |
+| 承诺交易 | Sepolia 块 12186545–12186548，trial 15–18，详见 `sepolia_deployment.md` 的 *I3 day 5* |
+| 发送前主网 head | `26468371`，距 entry 340 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19，串行跑（37–45 分钟），没有 `503` |
+
+累计实盘承诺 18 个（trial 1–18）：BUY 1、SELL 6、HOLD 11。
+
+WBTC BUY 前 3 次都在读 manifest 时报 `MISSING_MANIFEST`，第 4 次才通过。原因和 11-20 一样：
+连接 raw.githubusercontent.com 时 SSL 断开（`record layer failure`）；远程 manifest 与本地
+文件 SHA-256 一致，不是数据问题。失败日志保留为 `verify/WBTC-0-trend_follow.try{1,2,3}.log`。
+
 ### 8.3 每日流程
 
 **实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、
