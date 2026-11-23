@@ -208,6 +208,20 @@ WBTC BUY 前 3 次都在读 manifest 时报 `MISSING_MANIFEST`，第 4 次才通
 连接 raw.githubusercontent.com 时 SSL 断开（`record layer failure`）；远程 manifest 与本地
 文件 SHA-256 一致，不是数据问题。失败日志保留为 `verify/WBTC-0-trend_follow.try{1,2,3}.log`。
 
+### 8.2e 第六天（11-23）：4 个承诺，全部 `complete`
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26475300` / `26476043` / `26483243` |
+| 信号 | 4 个，**全部 HOLD**：WETH 12h 动量 +0.77%、WBTC +0.89%，BUY/SELL 规则都未超过 1%。实盘第一天没有方向信号 |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/32c755efc4c5302f08a558efdfa93c3723e9c874/live/2026-11-23/bundles/` |
+| 承诺交易 | Sepolia 块 12193448–12193451，trial 19–22，详见 `sepolia_deployment.md` 的 *I3 day 6* |
+| 发送前主网 head | `26475524`，距 entry 519 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19，串行跑（33–35 分钟），每条第一次就通过，没有 `503` 也没有 `MISSING_MANIFEST` |
+
+累计实盘承诺 22 个（trial 1–22）：BUY 1、SELL 6、HOLD 15。11-22 的两个 SELL 已到期，都没命中
+（WETH +4.50%、WBTC +4.65%），已到期的方向信号命中 2/7（`eval/results/live/table.md`）。
+
 ### 8.3 每日流程
 
 **实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、
