@@ -70,6 +70,8 @@ that he founded the company whose engine the paper evaluates. Our ledger is weak
 records a trial index with every commitment, and our rule baseline publishes its full
 search log (48 pre-registered candidates), so the `N` used for deflation can be checked
 rather than self-reported, but nothing proves which committed trial was reported.
+The same kind of proof could also hide a strategy's parameters, which our verifier
+currently has to read in full (§3.5).
 
 **Positioning.** Prior work measures leakage inside a closed evaluation [1, 2, 3],
 replays agents for the operator's own assurance [4], or verifies an inference on chain

@@ -3,9 +3,23 @@
 *Draft section R3 (Zhang Xinjie). Target: ~0.5–1 page; `plan.md` merges it with R1 into
 the Methods chapter. It describes what the code does as of 2026-11-18 and must stay
 consistent with `docs/trust_model.md`, which is the authoritative per-level table.
-Dataset figures come from `docs/track_b_acceptance.md`; experiment results belong in R4.*
+Dataset figures come from `docs/track_b_acceptance.md`; experiment results belong in R4.
+Updated 2026-11-23 for the interim feedback: §3.0 scope, §3.2a data-access limits, live
+figures in §3.4, strategy privacy in §3.5.*
 
 ---
+
+## 3.0 What is claimed
+
+The system makes a claim about **inputs and timing**, not about **reasoning**. A
+commitment shows that a signal, the data it was computed from and the rule that turned
+one into the other were fixed before the outcome could be seen, and the verifier checks
+that claim from public sources. It does not show that the rule was a good one, that the
+language model chose it for sound reasons, or that it will make money. These are two
+different properties, a *timely input commitment* and a *proof of sound reasoning*, and
+the design delivers only the first (§3.5). The experiment is sized to match: two assets,
+one fixed metric catalogue, and one question, namely how much of this evidence a third
+party can actually verify, and at what cost.
 
 ## 3.1 Parties and assumptions
 
@@ -51,6 +65,12 @@ The in-sample window is 2023 Q4 and the out-of-sample window 2025 Q4, each with 
 blocks of warm-up; the backfill holds 54,864 and 54,856 envelopes respectively. A live
 run fetches the 36,100 blocks before its cutoff (2,896 envelopes).
 
+**Why on-chain data only.** Centralised exchange and aggregator APIs (Binance, OKX,
+Birdeye) are easier to query and cover more markets, but their answers are not tied to a
+block hash, and a second, independent source cannot reproduce the same bytes. L1 depends on
+both properties, so these sources would turn a checkable input into a trusted one. They
+remain an option for exploration outside the committed pipeline.
+
 **Point-in-time checks.** Before use, a dataset is checked against canonical headers:
 the cutoff block must exist, match its declared hash, and lie at least 64 blocks behind
 the finalized block. For replay, each signal gets its own manifest holding only the
@@ -71,6 +91,28 @@ and addressed by commit hash, so the URI a commitment carries cannot later be po
 at different bytes. A verifier needs only that URI: it downloads, re-hashes every file,
 checks that nothing is missing or extra, and recomputes the root. A download failure is
 reported separately from an integrity failure.
+
+## 3.2a Data-access limits and how the pipeline handles them
+
+The pipeline relies on public RPC endpoints, so their limits shape the design. Block-range
+limits were probed before the backfill (2026-11-11); the others surfaced during the
+backfill and the live run.
+
+| Limit | What we saw | Handling |
+|---|---|---|
+| Block range per `eth_getLogs` | dRPC answered 10- and 100-block pages but returned HTTP 400 for 500; Alchemy's free tier allows 10 blocks | 100-block pages on dRPC, on a fixed absolute grid; the plan's 500-block pages were dropped |
+| Request rate and reliability | On public dRPC: dropped connections, TLS record-layer errors, truncated responses and HTTP 308/408 during the 40 h backfill | Retries cover these and HTTP 429/5xx. Client-side pacing at 4–5 requests/s; up to 4 attempts per request with exponential backoff (1, 2, 4 s), honouring `Retry-After` up to 60 s; after a process exits, the backfill restarts from the first missing query with 60–300 s delays |
+| Concurrent load | Verifying two signals in parallel hit 39 `503`s across two providers (2026-11-21) | Verification runs one signal at a time; that day each then passed on its first run |
+| Historical access | Mainnet archive state was readable at both window starts; public Sepolia nodes have pruned logs near the ledger's deploy block | Index only the blocks the day's commitments landed in; a full duplicate rescan needs an archive Sepolia node |
+| Bundle host | Some manifest downloads from `raw.githubusercontent.com` died with a TLS error (2026-11-20, 11-22), reported as `MISSING_MANIFEST` | Rerun the signal; the remote manifest matched the local file byte for byte each time |
+
+**Caching.** Every answer is stored in SQLite under its exact query. Because live queries
+sit on the same 100-block grid every day, consecutive runs share most queries: the first
+day fetched all 2,896 envelopes from scratch, and later days needed at most about 800
+requests each. A restart
+resumes from the cache without changing any envelope, and the cache is per provider, so the
+live run stays on one provider. The backfill took 22.0 h (IS, 13 process segments) and
+18.5 h (OOS, 8 segments) at a 99.9% request success rate (`docs/b1_backfill.md`).
 
 ## 3.3 From data to signal
 
@@ -115,14 +157,20 @@ a cross-chain commitment and prove nothing. The verifier instead orders the cuto
 the commitment by block *timestamp*, converting the finality depth to a duration at 12 s
 per slot. The live submitter enforces `commit < entry` off chain, refusing to send once
 the mainnet head is within 10 blocks of the entry block and recording that head in its
-receipt. The first live commitments (2026-11-18) passed this path: each landed about
-5,700 s after its cutoff against a required 768 s, and both verified `complete` with all
-2,896 envelopes re-fetched from two providers.
+receipt. As of 2026-11-23 the live run has made 22 commitments over six days, and all 22
+verify `complete` from their public bundles, with all 2,896 envelopes of each re-fetched
+from two providers (Alchemy and dRPC). Each commitment landed 2,557–5,725 s after its
+cutoff (median 3,943 s) against a required 768 s, and the mainnet head was at least 336
+blocks before entry when it was sent (`eval/results/live/`). Six of the 22 needed more than
+one verifier run (ten extra runs in all) because a provider or the bundle host failed to
+answer; no run found a mismatch.
 
 ## 3.5 What the design does not prove
 
 - **That the data was used, or the reasoning sound.** A commitment proves that a hash
-  existed before a block; L2 replays the plan, not the model that chose it.
+  existed before a block; L2 replays the plan, not the model that chose it. The model's
+  free-text reasoning is excluded from every hash. A signal can be committed on time,
+  verify `complete`, and still be wrong (§3.0).
 - **That the weights hold no memory of the outcome.** The in-sample window lies inside
   the model's training period. The in-sample minus out-of-sample gap and the injected
   leak (R4) give only indirect evidence.
@@ -136,6 +184,12 @@ receipt. The first live commitments (2026-11-18) passed this path: each landed a
 - **That the table is re-derived from raw envelopes.** The verifier replays the
   committed table; rebuilding it from the envelopes with Track B's decoder is supported
   in principle but not implemented.
+- **That the strategy stays private.** To replay a decision, the verifier must read the
+  plan, so a committed strategy's template, direction and threshold become public with
+  its bundle. A zero-knowledge proof that the committed plan, applied to the committed
+  table, yields the committed decision would keep the parameters hidden. It proves less
+  than zkML (§2 [6]): it covers a small integer program, not a model. We have not
+  implemented it.
 
-**Deviation from the plan.** The plan specified 500-block log pages; free-tier providers
-rejected them, so 100-block pages were used.
+**Deviation from the plan.** The plan specified 500-block log pages; the provider
+rejected them, so 100-block pages were used (§3.2a).

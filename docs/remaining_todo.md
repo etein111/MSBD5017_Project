@@ -71,6 +71,7 @@
 | 11-18 | `RULE_PLANS` 加 `trend_follow` SELL（11-19 起每天 4 个信号）；每日脚本 `scripts/i3_publish_day.sh`、`scripts/i3_send.sh`；每日流程与踩坑写进 handoff | `e66e1c2`、`sepolia_handoff.md` §8.2–§8.3 |
 | 11-18 | **R2/R3 合进报告**：逐篇核对 8 篇文献原文，写成 `report/R2_related_work.md` 与 `report/R3_trust_model.md` | 见 §2 第 4 条 |
 | 11-18 | 顺带关掉的跨线条目：起始日与节奏（§4 第 5 条）、`manifest_uri` 是本地路径（§6 第 10 条）、`agent` 地址是占位符（§6 第 11 条） | 见各条 |
+| 11-23 | **按中期反馈改 R2/R3**（只动本人负责部分）：R3 新增 §3.0（声明的是「输入及时承诺」而非「推理正确」，收窄问题范围）、§3.2a（RPC 区块范围/限速/并发/历史访问限制与缓存、退避重试的处理，以及为何不用 Binance/OKX/Birdeye）、§3.5 策略参数不保密（ZK 可作扩展）；§3.4 实盘数字更新到 22 个承诺；R2 在 [8] 处补一句 ZK 隐藏参数 | `report/R3_trust_model.md`、`report/R2_related_work.md` |
 
 以上全部已在 main（11-18 的几行经 `xinjie/i3-live` 合入）。
 
