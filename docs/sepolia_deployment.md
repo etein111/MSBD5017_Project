@@ -271,6 +271,27 @@ file byte for byte (SHA-256) and returned HTTP 200 to curl. In a loop test 3 of 
 loads failed. The failed logs are kept as `WBTC-0-trend_follow.try{1,2,3}.log` in
 `runs/i3/2026-11-22/verify/`.
 
+### I3 day 6 (2026-11-23): four commitments, all `complete`
+
+Mainnet cutoff `26475300` (hash `0xe4773f9f…`), entry `26476043`, horizon end `26483243`; the
+mainnet head was `26475524` before the first send, 519 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/32c755efc4c5302f08a558efdfa93c3723e9c874/live/2026-11-23/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (+0.77%) | [`0x3f7be21d…`](https://sepolia.etherscan.io/tx/0x3f7be21db5b5f35dd2a23db96c6a3220979f7837232b999d49b3cc3cfc150a55) | `12193448` | 19 | 1,034,185 | `complete` |
+| WETH SELL | HOLD (+0.77%) | [`0x1d0807c8…`](https://sepolia.etherscan.io/tx/0x1d0807c8e333a7ef0e60726b07bfce67f448b3a418632df8f7a25f191c61cd10) | `12193449` | 20 | 1,034,185 | `complete` |
+| WBTC BUY | HOLD (+0.89%) | [`0x47e67a0c…`](https://sepolia.etherscan.io/tx/0x47e67a0cd7df586934a19613394e3de7e8fb5fde3cf402add5e5482c7b2b81e4) | `12193450` | 21 | 1,034,161 | `complete` |
+| WBTC SELL | HOLD (+0.89%) | [`0x53e34dbf…`](https://sepolia.etherscan.io/tx/0x53e34dbfcb95885d8992798758047ad93f12242fbf0d41c8ddf9d14c33315ddc) | `12193451` | 22 | 1,034,185 | `complete` |
+
+No rule fired: both 12h momenta stayed inside ±1%, the first day with no directional
+signal. Commitments landed 2,713–2,749 s after the cutoff timestamp (L0 needs 768 s). Same
+verification setup as day 2 (public bundles, index over blocks `12193448..12193451`, 4
+commitments, 0 duplicates; full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC,
+`independent=true`), run one signal at a time (33, 34, 35 and 34 min); every signal passed
+on its first run, with no `503` and no `MISSING_MANIFEST`. Cumulative live commitments: 22
+(trial 19–22 today).
+
 The 11-18 commands, for reference:
 
 ```bash
