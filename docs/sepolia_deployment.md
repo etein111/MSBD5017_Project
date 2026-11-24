@@ -292,6 +292,44 @@ commitments, 0 duplicates; full L1 re-fetch 2,896 / 2,896, Alchemy + dRPC,
 on its first run, with no `503` and no `MISSING_MANIFEST`. Cumulative live commitments: 22
 (trial 19–22 today).
 
+### I3 day 7 (2026-11-24): four commitments, all `complete` (bundles read from a pinned checkout)
+
+Mainnet cutoff `26482400` (hash `0x32ff6dc3…`), entry `26483151`, horizon end `26490351`; the
+mainnet head was `26482750` before the first send, 401 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/fc65393614dab96ae5d9b9d6a51b10cc2e2cc89e/live/2026-11-24/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−4.95%) | [`0xd02597c8…`](https://sepolia.etherscan.io/tx/0xd02597c886188606b46770fb5bac57509a6f02c24926dc0cba06305d00f95217) | `12200416` | 23 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−4.95%) | [`0xf8cc6b69…`](https://sepolia.etherscan.io/tx/0xf8cc6b693ba40ace878acb5f797904f3126bb0bcae8d8462ddc01bcecd9c2545) | `12200417` | 24 | 1,034,185 | `complete` |
+| WBTC BUY | HOLD (−4.74%) | [`0xdcd67e21…`](https://sepolia.etherscan.io/tx/0xdcd67e21ad6d4322e4f8bfc0c2432174f23e83002f7f4f7d4f6ebb37903f346a) | `12200418` | 25 | 1,034,185 | `complete` |
+| WBTC SELL | **SELL** (−4.74%) | [`0xfe3fe42a…`](https://sepolia.etherscan.io/tx/0xfe3fe42a907790b6dba042dc816251f2f31b8e24682e0db22af22ebb2e332816) | `12200419` | 26 | 1,034,185 | `complete` |
+
+Both SELL rules fired again after the flat day 6. Commitments landed 4,225–4,261 s after the
+cutoff timestamp (L0 needs 768 s). Index over blocks `12200416..12200419`: 4 commitments, 0
+duplicates. Cumulative live commitments: 26 (trial 23–26 today), past the 24 the plan asks for.
+
+**Verification did not run from the public URLs today.** The first three signals, verified
+one at a time from the public bundles as on every earlier day, each failed L1 with
+`MISSING_MANIFEST` after 52–59 min: raw.githubusercontent.com answered `HTTP 503` for 5
+(WETH BUY), 66 (WETH SELL) and 52 (WBTC BUY) of the 2,896 envelope files. L0 passed each
+time. The files were not missing: refetched by hand they returned `200`, byte-identical to
+the local copies. The traffic went through the local proxy (Shadowrocket, TUN mode, a shared
+US VPS exit); a 300-file probe through it got 300 × `200`, so the failure needed a sustained
+~50-min fetch to show up. The WBTC SELL run from the public URL was cut off when the proxy
+reloaded and left no report. The failed reports are kept as `verify/*.try1.log`.
+
+All four were then verified from a clean `git worktree` of `msbd5017-data` checked out at
+`fc653936…`, passing the bundle as a local path. That tree is the one GitHub serves: its git
+tree hash for `live/2026-11-24/bundles` is `393b62ca…`, the same hash the GitHub contents API
+returns for that path at that SHA, and it is identical file for file to
+`runs/i3/2026-11-24/bundles`. Everything else was unchanged: L0 against Sepolia, full L1
+re-fetch 2,896 / 2,896 from Alchemy + dRPC, `independent=true`. Each signal passed on its
+first run from the checkout (19, 18, 18 and 18 min, against 33–35 min from the URL on day 6;
+the difference is the GitHub download). What today's verdicts show is that the bundle at
+the committed SHA is consistent with the chain; that a third party can download it from the
+public URL was shown on days 1–6, not today.
+
 The 11-18 commands, for reference:
 
 ```bash

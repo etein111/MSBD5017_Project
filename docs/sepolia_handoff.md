@@ -222,6 +222,35 @@ WBTC BUY 前 3 次都在读 manifest 时报 `MISSING_MANIFEST`，第 4 次才通
 累计实盘承诺 22 个（trial 1–22）：BUY 1、SELL 6、HOLD 15。11-22 的两个 SELL 已到期，都没命中
 （WETH +4.50%、WBTC +4.65%），已到期的方向信号命中 2/7（`eval/results/live/table.md`）。
 
+### 8.2f 第七天（11-24）：4 个承诺，全部 `complete`（bundle 从固定 SHA 的本地检出读取）
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26482400` / `26483151` / `26490351` |
+| 信号 | 4 个：两条 SELL 规则再次触发 → **WETH SELL**（12h 动量 −4.95%）、**WBTC SELL**（−4.74%）；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/fc65393614dab96ae5d9b9d6a51b10cc2e2cc89e/live/2026-11-24/bundles/` |
+| 承诺交易 | Sepolia 块 12200416–12200419，trial 23–26，详见 `sepolia_deployment.md` 的 *I3 day 7* |
+| 发送前主网 head | `26482750`，距 entry 401 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，但 bundle 从固定 SHA 的本地检出读取，不是从公开 URL 下载（见下） |
+
+累计实盘承诺 26 个（trial 1–26）：BUY 1、SELL 8、HOLD 17，**已超过 ≥ 24 的目标**。11-23 的 4 个
+HOLD 已到期（WETH −1.33%、WBTC −1.64%），已到期的方向信号仍是 2/7。
+
+**公开 URL 验证三条都失败了。** 前三条照常从公开 bundle 串行验证，都在 52–59 分钟后以
+`MISSING_MANIFEST` 失败：raw.githubusercontent.com 对 2,896 个 envelope 文件中的 5 个（WETH BUY）、
+66 个（WETH SELL）、52 个（WBTC BUY）返回 `HTTP 503`。L0 都通过了。这些文件并不缺：事后单独
+下载都是 `200`，和本地逐字节一致。流量走的是本机代理（Shadowrocket，TUN 模式，美国共享 VPS
+出口）；通过同一代理抽查 300 个文件全部 `200`，要连续抓约 50 分钟才会出现。WBTC SELL 那次在
+代理重载时被打断，没有报告。失败日志保留为 `verify/*.try1.log`。
+
+**改为从固定 SHA 的本地检出验证。** 在 `msbd5017-data` 用 `git worktree` 检出 `fc653936…`
+（`publish/verify-2026-11-24`），`--bundle` 传本地路径。这份检出就是 GitHub 提供的内容：
+`live/2026-11-24/bundles` 的 git tree hash 是 `393b62ca…`，与 GitHub contents API 在该 SHA 下返回的
+一致，且与 `runs/i3/2026-11-24/bundles` 逐文件相同。其余设置不变：L0 查 Sepolia，L1 从 Alchemy +
+dRPC 全量重抓 2,896/2,896，`independent=true`。4 条各一次通过（19、18、18、18 分钟，11-23 走 URL
+要 33–35 分钟，差的就是 GitHub 下载）。所以今天证明的是"承诺的 SHA 下的 bundle 与链上一致"；
+"第三方能从公开 URL 下到它"由前 6 天证明，今天没有。
+
 ### 8.3 每日流程
 
 **实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、
