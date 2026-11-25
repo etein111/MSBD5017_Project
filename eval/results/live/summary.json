@@ -10,21 +10,22 @@
     "2026-11-21",
     "2026-11-22",
     "2026-11-23",
-    "2026-11-24"
+    "2026-11-24",
+    "2026-11-25"
   ],
-  "signals": 26,
+  "signals": 30,
   "by_decision": {
     "BUY": 1,
-    "HOLD": 17,
-    "SELL": 8
+    "HOLD": 19,
+    "SELL": 10
   },
   "verdicts": {
-    "complete": 26
+    "complete": 30
   },
   "v_complete": 1.0,
-  "verify_reruns": 13,
+  "verify_reruns": 15,
   "gas": {
-    "total": 26986562,
+    "total": 31123290,
     "per_signal_median": 1034185.0,
     "per_signal_min": 1034161,
     "per_signal_max": 1132081,
@@ -33,22 +34,22 @@
   "commit_before_entry": {
     "all_before_entry": true,
     "lead_blocks_min": 336,
-    "lead_blocks_median": 400.5,
+    "lead_blocks_median": 475.0,
     "note": "entry_block minus the mainnet head read just before the send"
   },
   "latency_seconds": {
     "min": 2557,
-    "median": 4231.0,
+    "median": 3943.0,
     "max": 5725,
     "note": "Sepolia commit timestamp minus mainnet cutoff timestamp; L0 needs ≥ 768 s"
   },
   "outcomes": {
-    "matured": 22,
+    "matured": 26,
     "pending": 4,
-    "directional_matured": 7,
-    "hits": 2,
-    "hit_rate": 0.2857142857142857,
-    "mean_directional_return": "0.004007132620233413043691458443",
+    "directional_matured": 9,
+    "hits": 4,
+    "hit_rate": 0.4444444444444444,
+    "mean_directional_return": "0.0085559178984514885120672046",
     "note": "gross, paper-trading only; tiny and correlated sample (same-day WETH/WBTC move together, the BUY and SELL rules mirror each other): descriptive, no significance claim"
   },
   "rows": [
@@ -624,7 +625,7 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 2,
-      "forward_return": null,
+      "forward_return": "-0.0243775234074389514797908853",
       "hit": null
     },
     {
@@ -649,8 +650,8 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 2,
-      "forward_return": null,
-      "hit": null
+      "forward_return": "-0.0243775234074389514797908853",
+      "hit": true
     },
     {
       "day": "2026-11-24",
@@ -674,7 +675,7 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 2,
-      "forward_return": null,
+      "forward_return": "-0.0245758093369905538229737470",
       "hit": null
     },
     {
@@ -699,6 +700,106 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 1,
+      "forward_return": "-0.0245758093369905538229737470",
+      "hit": true
+    },
+    {
+      "day": "2026-11-25",
+      "asset": "WETH",
+      "rule": "trend_follow BUY θ=0.01",
+      "decision": "HOLD",
+      "momentum_12h": "-0.019873633",
+      "signal_id": "0x8f011b8553da6ae7ba2deed835c588c7087f5f7a09e4a1d16da773bc5ab2a4e7",
+      "plan_hash": "0x9dc73bcc48df3d4659735c6db631026b478b8bb72d1a848ed2c7539fe5ec0111",
+      "cutoff_block": 26489400,
+      "cutoff_timestamp": 1795576007,
+      "entry_block": 26490177,
+      "horizon_end_block": 26497377,
+      "tx_hash": "0xf59cb7819af8a3f66d7e8e8c6fb308975dafbbd7755eaf334ecb9e8c7af00316",
+      "sepolia_block": 12207086,
+      "trial_index": 27,
+      "gas_used": 1034185,
+      "mainnet_head_before_send": 26489665,
+      "lead_blocks": 512,
+      "latency_seconds": 3217,
+      "verdict": "complete",
+      "failure_code": "",
+      "verify_attempts": 1,
+      "forward_return": null,
+      "hit": null
+    },
+    {
+      "day": "2026-11-25",
+      "asset": "WETH",
+      "rule": "trend_follow SELL θ=0.01",
+      "decision": "SELL",
+      "momentum_12h": "-0.019873633",
+      "signal_id": "0x1fbf62543832b80513e61b28dea2fe6782c129c826e81787822799d7751cc63b",
+      "plan_hash": "0x6ee56e1c43359618f18d4efd1ac3760492260b7d9ad462dfc6753fd03469c184",
+      "cutoff_block": 26489400,
+      "cutoff_timestamp": 1795576007,
+      "entry_block": 26490177,
+      "horizon_end_block": 26497377,
+      "tx_hash": "0x43c40a775d099b83e1805dbc90510a37bb87142f3de1eb49c71730ed74f8ac8e",
+      "sepolia_block": 12207087,
+      "trial_index": 28,
+      "gas_used": 1034185,
+      "mainnet_head_before_send": 26489666,
+      "lead_blocks": 511,
+      "latency_seconds": 3229,
+      "verdict": "complete",
+      "failure_code": "",
+      "verify_attempts": 1,
+      "forward_return": null,
+      "hit": null
+    },
+    {
+      "day": "2026-11-25",
+      "asset": "WBTC",
+      "rule": "trend_follow BUY θ=0.01",
+      "decision": "HOLD",
+      "momentum_12h": "-0.019213523",
+      "signal_id": "0x6fbee8b499984b8dbd42fbfce2c9f337a6fb0aa1a450e841012a6f1e0e0c5062",
+      "plan_hash": "0x09125470fd6728f8aef26755b8c20d5f9f4b6802c100c350bb74c6e3be4d05b0",
+      "cutoff_block": 26489400,
+      "cutoff_timestamp": 1795576007,
+      "entry_block": 26490177,
+      "horizon_end_block": 26497377,
+      "tx_hash": "0xc08d3d991f1718eb83cfd55348173925a38ddd0d31bd179166a9f111e23e8f78",
+      "sepolia_block": 12207088,
+      "trial_index": 29,
+      "gas_used": 1034173,
+      "mainnet_head_before_send": 26489667,
+      "lead_blocks": 510,
+      "latency_seconds": 3241,
+      "verdict": "complete",
+      "failure_code": "",
+      "verify_attempts": 2,
+      "forward_return": null,
+      "hit": null
+    },
+    {
+      "day": "2026-11-25",
+      "asset": "WBTC",
+      "rule": "trend_follow SELL θ=0.01",
+      "decision": "SELL",
+      "momentum_12h": "-0.019213523",
+      "signal_id": "0x6eb54a7f268eb17ce09706695e0c954be4c92c26863e79789ddf596f3049b289",
+      "plan_hash": "0xa7d1660aade8ec795ae28af87ebc20e144ffe3cf24d3c1a4bc11c8a00cc7a9b3",
+      "cutoff_block": 26489400,
+      "cutoff_timestamp": 1795576007,
+      "entry_block": 26490177,
+      "horizon_end_block": 26497377,
+      "tx_hash": "0x17b7d9d97734d773154ea96c8ba6e4fe06906220c1bc3c75e63a8d9db889633c",
+      "sepolia_block": 12207089,
+      "trial_index": 30,
+      "gas_used": 1034185,
+      "mainnet_head_before_send": 26489668,
+      "lead_blocks": 509,
+      "latency_seconds": 3253,
+      "verdict": "complete",
+      "failure_code": "",
+      "verify_attempts": 2,
       "forward_return": null,
       "hit": null
     }

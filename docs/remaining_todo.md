@@ -1,5 +1,7 @@
 # 剩余待办与分工（2026-11-15 快照）
 
+> **2026-11-25 更新：** I3 实盘已跑 8 天（11-18 ~ 11-25），累计 30 个真实承诺（trial 1–30），全部验证 `complete`。11-25 回到从公开 URL 验证（WBTC 两条第一次下载 manifest 失败，重跑通过）。实盘**跑到 11-28**，预计共 42 个。
+
 > **2026-11-24 更新：** I3 实盘已跑 7 天（11-18 ~ 11-24），累计 26 个真实承诺（trial 1–26），全部验证 `complete`，已超过 ≥ 24 的目标。11-24 因 GitHub raw 返回 `503`，改为从固定 SHA 的本地检出验证（`sepolia_handoff.md` §8.2f）。实盘**跑到 11-28**（最后一批在 11-29 截止前到期），预计共 42 个。
 
 > **2026-11-18 更新：** I3 实盘已开始。首笔真实承诺（WETH、WBTC 各 1 条，live ledger，trial 1/2）已上 Sepolia，bundle 公开在 `msbd5017-data` 的 `live/2026-11-18/`；11-19 起每天 4 个信号。详见 `docs/sepolia_handoff.md` §8。
@@ -20,7 +22,7 @@
 三条线的代码本体都已完成；I1 已合入 main 并由叶川跑过 rule/LLM 两版；Sepolia 两份
 合约已部署（11-17）。**张沛这条线（I2/I4/I5/R1/R4）的实跑与数字已于 11-17 完成**，
 剩下的是 Etherscan 源码验证（缺 key）。**I3 实盘 11-18 已开始**，首笔 2 个信号已上链并端到端验证为
-`complete`；之后每天 4 个信号跑到 11-28（截至 11-24 已 26 个）。逐行状态见 §2 与 §4。
+`complete`；之后每天 4 个信号跑到 11-28（截至 11-25 已 30 个）。逐行状态见 §2 与 §4。
 
 ## 1. 时间点（今天 11-15）
 
@@ -48,12 +50,12 @@
 
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ✅ 已达标（26 / 24），继续跑到 11-28（预计 42） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-24 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2f；11-24 的 bundle 从固定 SHA 的本地检出读取）。**跑到 11-28**：24h horizon，11-29 的信号到截止日还没到期，所以 11-28 是最后一天，共 42 个。每日流程见 `sepolia_handoff.md` §8.3 |
+| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ✅ 已达标（30 / 24），继续跑到 11-28（预计 42） | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-25 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2g；11-24 的 bundle 从固定 SHA 的本地检出读取，其余都走公开 URL）。**跑到 11-28**：24h horizon，11-29 的信号到截止日还没到期，所以 11-28 是最后一天，共 42 个。每日流程见 `sepolia_handoff.md` §8.3 |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
-| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 数字更新到 11-24 的 26 个；11-28 实盘结束后再更新为最终数字） |
+| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 数字更新到 11-25 的 30 个；11-28 实盘结束后再更新为最终数字） |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
-| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-24：26 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 4,231 s；22 个已到期，方向性 7 个中 2 个命中（样本小且相关，只做描述）。11-28 那批约在 11-29 下午到期，届时再跑一次得到最终表 |
+| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-25：30 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 3,943 s；26 个已到期，方向性 9 个中 4 个命中（样本小且相关，只做描述）。11-28 那批约在 11-29 下午到期，届时再跑一次得到最终表 |
 | 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
 
 #### 张歆洁已完成（汇总，11-18）
@@ -73,6 +75,7 @@
 | 11-18 | 顺带关掉的跨线条目：起始日与节奏（§4 第 5 条）、`manifest_uri` 是本地路径（§6 第 10 条）、`agent` 地址是占位符（§6 第 11 条） | 见各条 |
 | 11-23 | **按中期反馈改 R2/R3**（只动本人负责部分）：R3 新增 §3.0（声明的是「输入及时承诺」而非「推理正确」，收窄问题范围）、§3.2a（RPC 区块范围/限速/并发/历史访问限制与缓存、退避重试的处理，以及为何不用 Binance/OKX/Birdeye）、§3.5 策略参数不保密（ZK 可作扩展）；§3.4 实盘数字更新到 22 个承诺；R2 在 [8] 处补一句 ZK 隐藏参数 | `report/R3_trust_model.md`、`report/R2_related_work.md` |
 | 11-24 | **I3 实盘第 7 天**，累计 26 个承诺，**超过 ≥ 24 的验收线**；公开 URL 验证因 GitHub raw `503` 失败，改为从固定 SHA 的本地检出验证（tree hash 与 GitHub 一致），4 条全部 `complete`。R3 §3.2a/§3.4 与实盘汇总表同步到 26 个 | `sepolia_handoff.md` §8.2f、`report/R3_trust_model.md`、`eval/results/live/` |
+| 11-25 | **I3 实盘第 8 天**，累计 30 个承诺，4 条全部 `complete`，回到从公开 URL 验证（WBTC 两条首次下载 manifest 失败，重跑通过）。11-24 的两个 SELL 到期都命中，方向性命中 4/9。R3 §3.4 与实盘汇总表同步到 30 个 | `sepolia_handoff.md` §8.2g、`report/R3_trust_model.md`、`eval/results/live/` |
 
 以上全部已在 main（11-18 的几行经 `xinjie/i3-live` 合入）。
 

@@ -251,6 +251,29 @@ dRPC 全量重抓 2,896/2,896，`independent=true`。4 条各一次通过（19�
 要 33–35 分钟，差的就是 GitHub 下载）。所以今天证明的是"承诺的 SHA 下的 bundle 与链上一致"；
 "第三方能从公开 URL 下到它"由前 6 天证明，今天没有。
 
+### 8.2g 第八天（11-25）：4 个承诺，全部 `complete`（回到公开 URL 验证）
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26489400` / `26490177` / `26497377` |
+| 信号 | 4 个：两条 SELL 规则连续第二天触发 → **WETH SELL**（12h 动量 −1.99%）、**WBTC SELL**（−1.92%）；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/` |
+| 承诺交易 | Sepolia 块 12207086–12207089，trial 27–30，详见 `sepolia_deployment.md` 的 *I3 day 8* |
+| 发送前主网 head | `26489665`，距 entry 512 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，设置同 11-19，串行跑（37–40 分钟） |
+
+累计实盘承诺 30 个（trial 1–30）：BUY 1、SELL 10、HOLD 19。11-24 的两个 SELL 已到期，**都命中**
+（WETH −2.44%、WBTC −2.46%），已到期的方向信号命中 4/9。
+
+**WBTC 两条第一次都在 1 秒内以 `MISSING_MANIFEST` 失败**：从 raw.githubusercontent.com 下载
+`manifest.json` 失败，L0 都没走到。随后手动下载两个 manifest 都是 `200`，SHA-256 与本地一致；
+用同一 URL 重跑都一次通过。失败日志保留为 `verify/WBTC-*.try1.log`。和 11-24 不同，今天 4 条的
+bundle 都是从公开 URL 读的。
+
+另外，第一次启动验证时脚本里 `--rpc-data-a` 拿到的是空值，4 条都在参数检查就退出（`missing a
+chain source`），没有读任何数据；这不算验证尝试，日志已删，改用绝对路径并在启动前检查
+`ETH_RPC_URL` 非空后重跑。
+
 ### 8.3 每日流程
 
 **实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、

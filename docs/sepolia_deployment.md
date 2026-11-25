@@ -330,6 +330,32 @@ the difference is the GitHub download). What today's verdicts show is that the b
 the committed SHA is consistent with the chain; that a third party can download it from the
 public URL was shown on days 1–6, not today.
 
+### I3 day 8 (2026-11-25): four commitments, all `complete`
+
+Mainnet cutoff `26489400` (hash `0x50631570…`), entry `26490177`, horizon end `26497377`; the
+mainnet head was `26489665` before the first send, 512 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−1.99%) | [`0xf59cb781…`](https://sepolia.etherscan.io/tx/0xf59cb7819af8a3f66d7e8e8c6fb308975dafbbd7755eaf334ecb9e8c7af00316) | `12207086` | 27 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−1.99%) | [`0x43c40a77…`](https://sepolia.etherscan.io/tx/0x43c40a775d099b83e1805dbc90510a37bb87142f3de1eb49c71730ed74f8ac8e) | `12207087` | 28 | 1,034,185 | `complete` |
+| WBTC BUY | HOLD (−1.92%) | [`0xc08d3d99…`](https://sepolia.etherscan.io/tx/0xc08d3d991f1718eb83cfd55348173925a38ddd0d31bd179166a9f111e23e8f78) | `12207088` | 29 | 1,034,173 | `complete` |
+| WBTC SELL | **SELL** (−1.92%) | [`0x17b7d9d9…`](https://sepolia.etherscan.io/tx/0x17b7d9d97734d773154ea96c8ba6e4fe06906220c1bc3c75e63a8d9db889633c) | `12207089` | 30 | 1,034,185 | `complete` |
+
+Both SELL rules fired for the second day running. Commitments landed 3,217–3,253 s after
+the cutoff timestamp (L0 needs 768 s). Index over blocks `12207086..12207089`: 4
+commitments, 0 duplicates. Cumulative live commitments: 30 (trial 27–30 today).
+
+**Verified from the public URLs again**, one signal at a time, L1 full re-fetch 2,896 /
+2,896 from Alchemy + dRPC, `independent=true`. WETH BUY and WETH SELL passed on their first
+run (37 and 38 min). The first WBTC BUY and WBTC SELL runs each failed within a second
+with `MISSING_MANIFEST`: the `manifest.json` download from raw.githubusercontent.com failed,
+so L0 was not reached. Both manifests then returned `200` by hand, SHA-256 equal to the
+local files; rerun from the same URLs, both passed (40 and 40 min). The failed reports are
+kept as `verify/WBTC-*.try1.log`. Unlike 11-24, every verdict today read its bundle from
+the public URL.
+
 The 11-18 commands, for reference:
 
 ```bash
