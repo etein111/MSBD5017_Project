@@ -73,5 +73,5 @@ the repository.
 
 Paper trading only. No real funds, no on-chain execution, no profitability claim, no
 zkML/TEE/DAO/tokenisation. Two assets (ETH/WBTC), one horizon (7,200 blocks ≈ 24 h),
-in-sample 2023 Q4 and out-of-sample 2025 Q4 plus a two-week live window. Results are
+in-sample 2023 Q4 and out-of-sample 2025 Q4 plus a nine-day live window (2026-11-18 to 11-26, 34 Sepolia commitments). Results are
 effect sizes with bootstrap intervals; no significance claims are made.

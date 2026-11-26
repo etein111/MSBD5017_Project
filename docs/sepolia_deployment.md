@@ -2,8 +2,9 @@
 
 > **Status: deployed 2026-11-17 (UTC 09:45–09:46).** Both ledgers are on Sepolia
 > (chain id 11155111) and their parameters were read back from chain (see
-> *On-chain check* below). Source is **not yet verified on Etherscan** and the
-> first-commitment smoke test is **not done yet**. The report must not cite an
+> *On-chain check* below). The first commitment went in on 2026-11-18, and the I3 live
+> run ended on 2026-11-26 with 34 commitments (trial 1–34). Source is **not yet
+> verified on Etherscan** (needs an API key; see *Still to do*). The report must not cite an
 > address that is not written here. Everything downstream (`--address`,
 > `--deploy-block`) depends on the two tables below.
 

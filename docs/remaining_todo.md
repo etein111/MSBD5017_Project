@@ -55,12 +55,12 @@
 | # | 事项 | 状态 | 前置 / 说明 |
 |---|---|---|---|
 | 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ✅ 已完成（34 / 24），11-26 结束 | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-26 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2h；11-24 的 bundle 从固定 SHA 的本地检出读取，其余都走公开 URL）。**11-26 提前结束**（原计划跑到 11-28、共 42 个）：34 个已超过验收线，多出的 8 个信号同规则同资产，不改变结论。每日流程见 `sepolia_handoff.md` §8.3 |
-| 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | 🟡 实盘路径已改（`ebcadfd`） | `live_daily.py` 每个资产一份 manifest（附指标表），信号提交该资产的 root，并为每条信号写验证器 bundle。B7 历史数据集（`build_manifest.py` / `publish.py`）仍只含 envelope；I1 回放会自行附表，故不阻塞 |
+| 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | ✅ 已关闭（11-26） | 指标表是**按 cutoff** 算的，凡是被承诺的数据集都已附表：实盘 `live_daily.py` 每个资产一份 manifest 附表（`ebcadfd`），回放 `i1_replay_from_dataset.py` 每个回放点用 `attach_table` 附表，承诺的都是附表后的 root。B7 的两个父数据集横跨 6 个月、没有单一 cutoff，放一张表没有意义，所以按设计只含 envelope，不再改 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
 | 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 为最终的 34 个；11-27 价格到期后只补到期结果） |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
 | 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-26：34 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 3,895 s；30 个已到期，方向性 11 个中 4 个命中（样本小且相关，只做描述）。11-26 那批约在 11-27 16:20（HKT）finalized，届时再跑一次得到最终表 |
-| 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ | key 在截图里出现过；免费档，风险只是额度被用 |
+| 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ 需本人在 Alchemy 后台操作 | key 在截图里出现过；免费档，风险只是额度被用。I3 已结束，**11-27 跑完最终表**（会用这个 key 核对价格）之后即可重新生成；新 key 写回 `~/.msbd5017/mainnet_rpc.env` |
 
 #### 张歆洁已完成（汇总，11-18）
 
@@ -114,7 +114,7 @@
 |---|---|---|
 | 1 | `signal_id` = `abi.encodePacked`（129 字节），5 个向量逐字节一致 | ✅ C 线已确认，A 线 `impl_log.md` §8.4 可销项 |
 | 2 | `borrow_rate` 标度与 A2 一致（1e27 ray → fraction） | ✅ 张歆洁已核对，待叶川确认：`data/quality.py` 取 `getReserveData` 第 5 个字（`currentVariableBorrowRate`）→ `agent/metrics/base.py` ÷10²⁷ → 表内 `SCALE_RATE=9`（0.05 → 50,000,000）；B6 实测 IS WETH 2.30%–16.81%、WBTC 0.59%–1.57%，OOS WETH 1.83%–2.57%；与 `carry_regime` 的 θ∈[0.01, 0.15] 同一单位 |
-| 3 | `files[]` 必须含 `artifacts/metrics_table.json` | 🟡 I1 已强制并补上；B 线实盘路径已改（`ebcadfd`）。注意 `signals.json` 字段变了：顶层 `dataset_root` 改为 `datasets.<资产>.dataset_root`。B7 历史发布路径未改 |
+| 3 | `files[]` 必须含 `artifacts/metrics_table.json` | ✅ 所有被承诺的数据集都含表：I1 回放点与 B 线实盘（`ebcadfd`）都附表。注意 `signals.json` 字段变了：顶层 `dataset_root` 改为 `datasets.<资产>.dataset_root`。B7 父数据集按设计不含表（无单一 cutoff，见 §2 张歆洁第 2 条） |
 | 8 | **L0/合约把 Sepolia 区块号与主网区块号直接比较**（`l0.finalized` 对真实承诺会失败） | ✅ 已修（11-17） | L0 跨链时改比时间戳（12 s/块换算 finality 与 horizon）；同链仍比块高，detail 标明模式。合约两条跨链恒真已在 `trust_model.md` 写成信任假设，由提交器发送前检查并记回执。详见 `track_c_handover.md` §11.2 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | ✅ 已复核（11-17） | 双约定可接受：两者都是内容摘要，`dataset_root` 绑定 manifest 声明的那一种；非 envelope 文件仍只认字节哈希。无需回滚 |
 | 4 | I2 的 L1 抽样规模写进 R4 | ✅ 已定（11-17） | 回放 2,894/2,894（`sampled=false`）；C7 64/2,894（`sampled=true`） |
@@ -149,14 +149,15 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | ✅ 实盘已解决（11-18）：链上事件的 agent 就是签名钱包 `0x8703…1471`，全程固定 |
 | 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。✅ 11-22 收尾：R3 §3、R5 §6.4 都已写明这是「局部深度」的定义效应；B6 `quality_report.py` 加了诊断项（最大深度变动 + 同步价格/tick 位移，不计失败），结果见 `track_b_acceptance.md` B6 |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
-| 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | B 线正式发布时同步包含指标表（见 §4 第 3 条） |
+| 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | ✅ 按设计保留（11-26）：被承诺的是附表后的 root，B9 是不含表的选点清单，两者本来就不该相等；I2 已用 I1 的 manifest（见 §4 第 3 条） |
 
 **2026-11-15 代码审查：** PR #2 合并前做了一轮 high-effort 审查，10 条发现全部属实并已修（窗口标签校验、C 不允许重新决策、trial 计数与时间戳、非 envelope 文件、只给一个 RPC、记录绑定、单点失败隔离、预算检查不可读、slurm preflight 漏 `--slurm`），每条有回归测试，486 passed。
 
 **2026-11-15 已修（叶川）：** #1 前瞻收益由父数据集计算；#2 回执带区块时间戳；#3 `trials.json` 持久计数（B 的决策也占一个 trial）；#8 跑批前 warmup；#13 文件清单单独落盘。
 #4 部分解决：失败的调用会先占用一个 trial 号，但还没有链上 `commitTrial` 事件（等 I3）。
+**11-26（张歆洁）：** I3 实盘全是规则计划、不调用模型，所以没有失败的调用要上链；34 个链上 `trialIndex`（1–34）连续、无空号。`commitTrial` 的链上路径在实盘中未被用到，仍属未测。
 
-**结论：** 阻断 I2 的 #1–#3 已修；#4–#6 中 #5/#6 已于 11-17 由张沛修复/验证，#4 的链上部分仍等 I3 首笔实盘。
+**结论：** 阻断 I2 的 #1–#3 已修；#4–#6 中 #5/#6 已于 11-17 由张沛修复/验证，#4 的链上部分 I3 用不到（实盘不调用模型），见上。
 
 
 ## 7. 可选扩展（时间有余再做，不阻塞交付）
