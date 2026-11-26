@@ -8,8 +8,9 @@
 
 C3 的两份 `SignalLedger` 已经在 Sepolia 上部署，参数已从链上读回核对。真实链上
 提交器也已写好并测试（`verifier/submitter.py` + `scripts/commit_live.py`，见 §6）。
-I3 实盘**合约与提交这两环都不再阻塞**。还剩：首笔冒烟承诺、源码验证、主网 RPC，
-以及 §7 的跨链区块号问题（需张沛判断）。
+I3 实盘**合约与提交这两环都不再阻塞**。11-17 写时还剩首笔冒烟承诺、源码验证、主网 RPC 与
+§7 的跨链区块号问题；现在只剩源码验证（缺 Etherscan key，见 §4）。**I3 实盘 11-18 ~ 11-26，
+共 34 个承诺，全部 `complete`**（§8）。
 
 由张歆洁代为部署（张沛的部署脚本与合约，未改动任何源码），目的是解开 I3 实盘的锁。
 
@@ -103,7 +104,7 @@ demo/回放里 commit 区块是按主网高度模拟的，所以测试都过；�
 提交器这边已经在发送前用主网 head 做了真正的 `commit ≤ entry` 检查，并把发送前的主网
 head 记在回执里（`mainnet_head_before_send`），供事后审计。
 
-## 8. I3 实盘运行（11-18 起，张歆洁）
+## 8. I3 实盘运行（11-18 ~ 11-26，张歆洁）
 
 > 给张沛、叶川。本节说明实盘**怎么每天跑**、**11-19 起改了什么**，以及**对你们有没有影响**（没有）。
 
@@ -251,10 +252,69 @@ dRPC 全量重抓 2,896/2,896，`independent=true`。4 条各一次通过（19�
 要 33–35 分钟，差的就是 GitHub 下载）。所以今天证明的是"承诺的 SHA 下的 bundle 与链上一致"；
 "第三方能从公开 URL 下到它"由前 6 天证明，今天没有。
 
+### 8.2g 第八天（11-25）：4 个承诺，全部 `complete`（回到公开 URL 验证）
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26489400` / `26490177` / `26497377` |
+| 信号 | 4 个：两条 SELL 规则连续第二天触发 → **WETH SELL**（12h 动量 −1.99%）、**WBTC SELL**（−1.92%）；两条 BUY 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/` |
+| 承诺交易 | Sepolia 块 12207086–12207089，trial 27–30，详见 `sepolia_deployment.md` 的 *I3 day 8* |
+| 发送前主网 head | `26489665`，距 entry 512 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，设置同 11-19，串行跑（37–40 分钟） |
+
+累计实盘承诺 30 个（trial 1–30）：BUY 1、SELL 10、HOLD 19。11-24 的两个 SELL 已到期，**都命中**
+（WETH −2.44%、WBTC −2.46%），已到期的方向信号命中 4/9。
+
+**WBTC 两条第一次都在 1 秒内以 `MISSING_MANIFEST` 失败**：从 raw.githubusercontent.com 下载
+`manifest.json` 失败，L0 都没走到。随后手动下载两个 manifest 都是 `200`，SHA-256 与本地一致；
+用同一 URL 重跑都一次通过。失败日志保留为 `verify/WBTC-*.try1.log`。和 11-24 不同，今天 4 条的
+bundle 都是从公开 URL 读的。
+
+另外，第一次启动验证时脚本里 `--rpc-data-a` 拿到的是空值，4 条都在参数检查就退出（`missing a
+chain source`），没有读任何数据；这不算验证尝试，日志已删，改用绝对路径并在启动前检查
+`ETH_RPC_URL` 非空后重跑。
+
+### 8.2h 第九天（11-26）：4 个承诺，全部 `complete`（提交器中途崩溃一次，WBTC BUY 第 4 次验证才通过）
+
+| 项 | 值 |
+|---|---|
+| cutoff / entry / horizon_end（主网） | `26497300` / `26498053` / `26505253` |
+| 信号 | 4 个：两条 BUY 规则自 11-18 后第一次触发 → **WETH BUY**（12h 动量 +2.32%）、**WBTC BUY**（+3.01%）；两条 SELL 规则 HOLD |
+| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/6463cd40fb0a4260e671d3f0bc0a1d8d50dd5144/live/2026-11-26/bundles/` |
+| 承诺交易 | Sepolia 块 12214739–12214740、12214764–12214765，trial 31–34，详见 `sepolia_deployment.md` 的 *I3 day 9* |
+| 发送前主网 head | `26497560`，距 entry 493 块 |
+| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，设置同 11-19，串行跑；WETH 两条与 WBTC SELL 一次通过（40、42、40 分钟），WBTC BUY 第 4 次通过（38 分钟） |
+
+累计实盘承诺 34 个（trial 1–34）：BUY 3、SELL 10、HOLD 21。11-25 的两个 SELL 到期都**没命中**
+（WETH +2.54%、WBTC +3.05%），已到期的方向信号命中 4/11。新到期的 4 个价格用 dRPC 取、
+Alchemy 逐个核对一致。
+
+**第一次 `--send` 发完两笔后崩溃。** `cast send` 拿到了 WETH SELL 的 receipt（块 `12214740`），
+但提交器随后向 publicnode 查这个块的 header 时拿到 `null`，抛出 `DataUnavailable`，记录没写盘。
+链上查：WETH BUY（trial 31）已落盘；WETH SELL（trial 32）已上链（`isSignalIdUsed` = true）但没有
+本地记录，WBTC 两条未发。WETH SELL 的记录从链上重建：receipt `status=1`，恰好一条
+`SignalCommitted`，signal id 与 agent 一致，交易 input 与 `commit_live` 为该信号构造的 calldata
+逐字节相同。它的 `mainnet_head_before_send` 当时没记下，重建时填 `26497563`（Sepolia 出块时间戳
+之前最后一个主网块），是上界，所以 490 块的提前量是下界。崩溃前的 `signals.json` 留作
+`signals.partial-crash.json`。**已修：** `CastSubmitter` 读 header 改为重试（10 次 × 3 s）。
+第二次 `--send` 跳过两条 WETH、只发两条 WBTC；`commit_live.out.json` 合并了两次发送，第二次的
+原始输出是 `commit_live.out.send2.json`。
+
+**WBTC BUY 三次验证失败，都不是不一致：** ① 全量重抓完成后 dRPC 对一个 `eth_call` 回 `408`
+→ `DATA_UNAVAILABLE`（45 分钟）；② raw.githubusercontent.com 有 1,546 个 envelope 文件没下到、
+Alchemy 38 次 `503` → `MISSING_MANIFEST`（90 分钟）；③ 2,516 个文件没下到、数据源
+`Connection refused` → `MISSING_MANIFEST`（3 小时 8 分），像是本机网络/代理断了，而不是哪一家
+服务。报告里点名缺失的文件事后都能下载，SHA-256 与本地一致。确认 Alchemy、dRPC、publicnode、
+GitHub raw 都正常响应后，第 4 次仍从同一公开 URL 跑，**通过**（38 分钟）。失败日志保留为
+`verify/WBTC-0-trend_follow.try{1,2,3}.log`。
+
 ### 8.3 每日流程
 
-**实盘跑到 11-28（含）。** horizon 是 7,200 块（约 24h），11-29 跑的信号到截止日还没到期、
-算不出结果，所以 11-28 是最后一天：11-18 ~ 11-28 共 11 天，预计 42 个信号（2 + 10 × 4）。
+**实盘 11-26 结束（11-26 晚决定）。** 原计划跑到 11-28（11-18 ~ 11-28 共 11 天、42 个信号）；
+实际 11-18 ~ 11-26 共 9 天、34 个信号（2 + 8 × 4），已超过 ≥ 24 的验收线，再跑两天只多 8 个
+同规则同资产的信号，不改变结论。最后一批 horizon 结束于主网块 `26505253`，约 11-27 16:20（HKT）
+finalized，之后跑一次第 4 步的 `live_summary --fetch-prices` 即为最终表。以下流程保留作复现参考。
 
 两个包装脚本在 `scripts/` 里：`i3_publish_day.sh`（推公开仓库）和 `i3_send.sh`（签名发送）。
 

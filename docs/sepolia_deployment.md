@@ -2,8 +2,9 @@
 
 > **Status: deployed 2026-11-17 (UTC 09:45–09:46).** Both ledgers are on Sepolia
 > (chain id 11155111) and their parameters were read back from chain (see
-> *On-chain check* below). Source is **not yet verified on Etherscan** and the
-> first-commitment smoke test is **not done yet**. The report must not cite an
+> *On-chain check* below). The first commitment went in on 2026-11-18, and the I3 live
+> run ended on 2026-11-26 with 34 commitments (trial 1–34). Source is **not yet
+> verified on Etherscan** (needs an API key; see *Still to do*). The report must not cite an
 > address that is not written here. Everything downstream (`--address`,
 > `--deploy-block`) depends on the two tables below.
 
@@ -329,6 +330,84 @@ first run from the checkout (19, 18, 18 and 18 min, against 33–35 min from the
 the difference is the GitHub download). What today's verdicts show is that the bundle at
 the committed SHA is consistent with the chain; that a third party can download it from the
 public URL was shown on days 1–6, not today.
+
+### I3 day 8 (2026-11-25): four commitments, all `complete`
+
+Mainnet cutoff `26489400` (hash `0x50631570…`), entry `26490177`, horizon end `26497377`; the
+mainnet head was `26489665` before the first send, 512 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | HOLD (−1.99%) | [`0xf59cb781…`](https://sepolia.etherscan.io/tx/0xf59cb7819af8a3f66d7e8e8c6fb308975dafbbd7755eaf334ecb9e8c7af00316) | `12207086` | 27 | 1,034,185 | `complete` |
+| WETH SELL | **SELL** (−1.99%) | [`0x43c40a77…`](https://sepolia.etherscan.io/tx/0x43c40a775d099b83e1805dbc90510a37bb87142f3de1eb49c71730ed74f8ac8e) | `12207087` | 28 | 1,034,185 | `complete` |
+| WBTC BUY | HOLD (−1.92%) | [`0xc08d3d99…`](https://sepolia.etherscan.io/tx/0xc08d3d991f1718eb83cfd55348173925a38ddd0d31bd179166a9f111e23e8f78) | `12207088` | 29 | 1,034,173 | `complete` |
+| WBTC SELL | **SELL** (−1.92%) | [`0x17b7d9d9…`](https://sepolia.etherscan.io/tx/0x17b7d9d97734d773154ea96c8ba6e4fe06906220c1bc3c75e63a8d9db889633c) | `12207089` | 30 | 1,034,185 | `complete` |
+
+Both SELL rules fired for the second day running. Commitments landed 3,217–3,253 s after
+the cutoff timestamp (L0 needs 768 s). Index over blocks `12207086..12207089`: 4
+commitments, 0 duplicates. Cumulative live commitments: 30 (trial 27–30 today).
+
+**Verified from the public URLs again**, one signal at a time, L1 full re-fetch 2,896 /
+2,896 from Alchemy + dRPC, `independent=true`. WETH BUY and WETH SELL passed on their first
+run (37 and 38 min). The first WBTC BUY and WBTC SELL runs each failed within a second
+with `MISSING_MANIFEST`: the `manifest.json` download from raw.githubusercontent.com failed,
+so L0 was not reached. Both manifests then returned `200` by hand, SHA-256 equal to the
+local files; rerun from the same URLs, both passed (40 and 40 min). The failed reports are
+kept as `verify/WBTC-*.try1.log`. Unlike 11-24, every verdict today read its bundle from
+the public URL.
+
+### I3 day 9 (2026-11-26): four commitments, all `complete` (last day)
+
+Mainnet cutoff `26497300` (hash `0x3faf4486…`), entry `26498053`, horizon end `26505253`; the
+mainnet head was `26497560` before the first send, 493 blocks before entry. Bundles at
+`https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/6463cd40fb0a4260e671d3f0bc0a1d8d50dd5144/live/2026-11-26/bundles/`.
+
+| asset / rule | decision (12h momentum) | `commitSignal` tx | block | trial | gas used | verdict |
+|---|---|---|---|---|---|---|
+| WETH BUY | **BUY** (+2.32%) | [`0xea3f64f5…`](https://sepolia.etherscan.io/tx/0xea3f64f581ca42c4851f5651f5aa21fc395ab6de63abdbf9fece83304e58fd1e) | `12214739` | 31 | 1,034,161 | `complete` |
+| WETH SELL | HOLD (+2.32%) | [`0x3e2d13f3…`](https://sepolia.etherscan.io/tx/0x3e2d13f3fc5d4ff2154fba0273fd69356916f5c2ce25c9d2c2b280fbd6c93843) | `12214740` | 32 | 1,034,173 | `complete` |
+| WBTC BUY | **BUY** (+3.01%) | [`0x5ce242fb…`](https://sepolia.etherscan.io/tx/0x5ce242fbe2d16b6d7a219cf74a1fd61cad274d59bd0c29b3cfcea4c7e33591cc) | `12214764` | 33 | 1,034,161 | `complete` |
+| WBTC SELL | HOLD (+3.01%) | [`0x68773d32…`](https://sepolia.etherscan.io/tx/0x68773d32089d5ce2124acdefb112295c21813c69336d2cf8adcf52b33f856b2f) | `12214765` | 34 | 1,034,161 | `complete` |
+
+Both BUY rules fired for the first time since 11-18 (one BUY in the first 30). Commitments
+landed 3,157–3,481 s after the cutoff timestamp (L0 needs 768 s). Index over blocks
+`12214739..12214765`: 4 commitments, 0 duplicates. Cumulative live commitments: 34.
+
+**The live run ends here** (decided 2026-11-26): 34 commitments over nine days, past the
+≥ 24 the plan asks for; the planned 11-27 and 11-28 batches (8 more signals from the same
+two rules on the same two assets) were dropped. The last horizon ends at mainnet block
+`26505253` (about 2026-11-27 08:20 UTC finalized); `scripts.live_summary --fetch-prices`
+after that gives the final table.
+
+**The first send crashed after two commitments.** `cast send` returned the receipt for the
+WETH SELL transaction (block `12214740`), but the submitter's follow-up
+`eth_getBlockByNumber` on publicnode returned `null` for that block, and the
+`DataUnavailable` escaped before the record was written. WETH BUY (trial 31) had already
+been persisted; WETH SELL (trial 32) was on chain (`isSignalIdUsed` = true) without a local
+record. It was rebuilt from the chain: receipt `status=1`, one `SignalCommitted` log whose
+signal id and agent match, and the transaction input equal byte for byte to the calldata
+`commit_live` builds for that signal. Its `mainnet_head_before_send` was never captured;
+the recovered record uses `26497563`, the last mainnet block at or before the Sepolia
+block's timestamp, which is an upper bound (so the 490-block lead is a lower bound). The
+pre-crash `signals.json` is kept as `signals.partial-crash.json`. `CastSubmitter` now retries
+the header read (10 × 3 s) instead of failing on the first `null`. The second `--send`
+skipped the two WETH signals (already committed) and sent the two WBTC ones;
+`commit_live.out.json` merges both sends, and the second send's own output is
+`commit_live.out.send2.json`.
+
+**Verification**, from the public URLs, one signal at a time, L1 full re-fetch 2,896 / 2,896
+from Alchemy + dRPC, `independent=true`. WETH BUY, WETH SELL and WBTC SELL passed on their
+first run (40, 42 and 40 min). WBTC BUY failed three times without any mismatch:
+`DATA_UNAVAILABLE` after the full re-fetch because dRPC answered `408` for one `eth_call`
+(45 min); then `MISSING_MANIFEST` with 1,546 envelope files undelivered by
+raw.githubusercontent.com and 38 Alchemy `503`s (90 min); then `MISSING_MANIFEST` again with
+2,516 files undelivered and `Connection refused` from the data provider (3 h 8 min), which
+points at the local network path rather than either host. Files named in the failure
+reports downloaded afterwards with SHA-256 equal to the local copies. After checking that
+Alchemy, dRPC, publicnode and GitHub raw all answered, the fourth run from the same public
+URL passed (38 min).
+The failed reports are kept as `verify/WBTC-0-trend_follow.try{1,2,3}.log`.
 
 The 11-18 commands, for reference:
 
