@@ -356,7 +356,7 @@ local files; rerun from the same URLs, both passed (40 and 40 min). The failed r
 kept as `verify/WBTC-*.try1.log`. Unlike 11-24, every verdict today read its bundle from
 the public URL.
 
-### I3 day 9 (2026-11-26): four commitments, all `complete`
+### I3 day 9 (2026-11-26): four commitments, all `complete` (last day)
 
 Mainnet cutoff `26497300` (hash `0x3faf4486…`), entry `26498053`, horizon end `26505253`; the
 mainnet head was `26497560` before the first send, 493 blocks before entry. Bundles at
@@ -372,6 +372,12 @@ mainnet head was `26497560` before the first send, 493 blocks before entry. Bund
 Both BUY rules fired for the first time since 11-18 (one BUY in the first 30). Commitments
 landed 3,157–3,481 s after the cutoff timestamp (L0 needs 768 s). Index over blocks
 `12214739..12214765`: 4 commitments, 0 duplicates. Cumulative live commitments: 34.
+
+**The live run ends here** (decided 2026-11-26): 34 commitments over nine days, past the
+≥ 24 the plan asks for; the planned 11-27 and 11-28 batches (8 more signals from the same
+two rules on the same two assets) were dropped. The last horizon ends at mainnet block
+`26505253` (about 2026-11-27 08:20 UTC finalized); `scripts.live_summary --fetch-prices`
+after that gives the final table.
 
 **The first send crashed after two commitments.** `cast send` returned the receipt for the
 WETH SELL transaction (block `12214740`), but the submitter's follow-up

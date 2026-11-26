@@ -5,8 +5,8 @@ the Methods chapter. It describes what the code does as of 2026-11-18 and must s
 consistent with `docs/trust_model.md`, which is the authoritative per-level table.
 Dataset figures come from `docs/track_b_acceptance.md`; experiment results belong in R4.
 Updated 2026-11-23 for the interim feedback: §3.0 scope, §3.2a data-access limits, live
-figures in §3.4, strategy privacy in §3.5. Live figures updated to 2026-11-26 (34
-commitments); the final count follows when the live run ends on 2026-11-28.*
+figures in §3.4, strategy privacy in §3.5. Live figures are final: the live run ended
+on 2026-11-26 with 34 commitments.*
 
 ---
 
@@ -158,7 +158,7 @@ a cross-chain commitment and prove nothing. The verifier instead orders the cuto
 the commitment by block *timestamp*, converting the finality depth to a duration at 12 s
 per slot. The live submitter enforces `commit < entry` off chain, refusing to send once
 the mainnet head is within 10 blocks of the entry block and recording that head in its
-receipt. As of 2026-11-26 the live run has made 34 commitments over nine days, and all 34
+receipt. The live run made 34 commitments over nine days (2026-11-18 to 11-26), and all 34
 verify `complete`, with all 2,896 envelopes of each re-fetched from two providers (Alchemy
 and dRPC). All but four were verified from their public URLs. For the four of 11-24 the
 bundle host kept failing (§3.2a), so they were verified from a clean checkout of the data
