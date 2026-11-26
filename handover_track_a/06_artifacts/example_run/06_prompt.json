@@ -1,0 +1,65 @@
+{
+  "base_url": "http://127.0.0.1:8100/v1",
+  "guided_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "direction": {
+        "enum": [
+          "BUY",
+          "SELL"
+        ],
+        "title": "Direction",
+        "type": "string"
+      },
+      "reasoning_text": {
+        "default": "",
+        "maxLength": 800,
+        "title": "Reasoning Text",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": "planner-choice/1.0",
+        "default": "planner-choice/1.0",
+        "title": "Schema Version",
+        "type": "string"
+      },
+      "template_id": {
+        "enum": [
+          "flow_pressure",
+          "volume_spike",
+          "trend_follow",
+          "mean_reversion",
+          "liquidity_shock",
+          "carry_regime",
+          "confirmed_breakout"
+        ],
+        "title": "Template Id",
+        "type": "string"
+      },
+      "theta": {
+        "description": "threshold in the template's unit, at most 9 fractional digits; checked against its range after generation",
+        "pattern": "^-?[0-9]{1,4}(\\.[0-9]{1,9})?$",
+        "title": "Theta",
+        "type": "string"
+      }
+    },
+    "required": [
+      "template_id",
+      "direction",
+      "theta"
+    ],
+    "title": "PlanChoice",
+    "type": "object"
+  },
+  "messages": [
+    {
+      "content": "You are a quantitative research agent trading a single crypto asset on a decentralised exchange. You do not compute numbers; you choose one strategy template, one direction and one threshold. All figures come from a point-in-time table that ends at the cutoff block; you cannot see anything after it. First diagnose the regime, then choose the template whose trigger matches it. The threshold must stay inside the template's listed allowed range, even when the signal is weak. Answer with JSON only.",
+      "role": "system"
+    },
+    {
+      "content": "Metrics at the cutoff:\n\nasset: WETH\ncutoff_block: 18259265\nsample_interval_blocks: 100\n\nmetric | window_blocks | value\nspot_price | 0 | 1728.214658 quote per base (USD)\nprice_momentum | 3600 | 0.025317 fraction\nprice_momentum | 7200 | 0.033068 fraction\ndex_volume_usd | 3600 | 122859899.76 usd\ndex_volume_usd | 7200 | 151258993.23 usd\nliquidity_depth | 0 | 1441203248.32 usd\nnet_flow_usd | 3600 | 12289313.43 usd\nnet_flow_usd | 7200 | 16906731.39 usd\nborrow_rate | 0 | 0.033372 fraction (annualised)\nliquidity_change | 3600 | -0.542942 fraction\nliquidity_change | 7200 | -0.314567 fraction\nnet_flow_z | 3600 | 1.575502 z-score\nnet_flow_z | 7200 | 0.725476 z-score\nvolume_z | 3600 | 1.647726 z-score\nvolume_z | 7200 | -0.246273 z-score\n\nTemplates:\n\n- flow_pressure: Flow pressure\n  Buy when the last 12h of net taker flow is unusual relative to its own recent 24h windows; sell on the mirror.\n  buy_when: t1 > $theta\n  theta: z-score, allowed [0.5, 3.0], default 1.5\n- volume_spike: Volume spike\n  Buy when 12h volume is a statistical outlier against recent 24h windows; sell on the mirror. Direction of price is not part of the trigger.\n  buy_when: t1 > $theta\n  theta: z-score, allowed [0.5, 3.0], default 1.5\n- trend_follow: Trend follow\n  Buy when 12h price momentum exceeds a threshold; sell when it is below the negation.\n  buy_when: f1 > $theta\n  theta: fraction (0.01 = 1%), allowed [0.002, 0.05], default 0.01\n- mean_reversion: Mean reversion\n  Buy after a 24h drop larger than the threshold; sell after the mirrored rise.\n  buy_when: f1 < $neg_theta\n  theta: fraction (0.01 = 1%), allowed [0.002, 0.05], default 0.01\n- liquidity_shock: Liquidity shock\n  Buy when 12h liquidity fell by more than the threshold while volume is elevated (z > 1); the mirror sells when liquidity rose while volume is depressed.\n  buy_when: f1 < $neg_theta; t1 > 1\n  theta: fraction (0.1 = 10% liquidity drop), allowed [0.05, 0.5], default 0.1\n- carry_regime: Carry regime\n  Buy when leverage is cheap (borrow rate below the threshold) and 12h momentum is positive; the mirror is expensive leverage with negative momentum.\n  buy_when: f1 < $theta; f2 > 0\n  theta: fraction, annualised (0.05 = 5% APR), allowed [0.01, 0.15], default 0.05\n- confirmed_breakout: Confirmed breakout\n  Buy when 24h momentum exceeds the threshold and 24h volume is elevated (z > 1), so the move is not a thin-market artifact.\n  buy_when: f1 > $theta; t1 > 1\n  theta: fraction (0.02 = 2%), allowed [0.005, 0.10], default 0.02\n\nSELL uses the mirrored condition of the template; provide theta for the BUY side and it will be negated for SELL.\n\nIn reasoning_text, first name the current regime in one phrase (bullish / bearish / quiet), then say why the chosen template fits it.\n\nA quiet or sideways market does not force a tiny threshold: choose a theta inside the template's allowed range. If nothing is clearly bullish or bearish, a conservative valid theta that keeps the trigger dormant is fine.\n\nRespond with JSON: {\"template_id\": ..., \"direction\": \"BUY\"|\"SELL\", \"theta\": \"<decimal>\", \"reasoning_text\": \"<one or two sentences>\"}",
+      "role": "user"
+    }
+  ],
+  "model": "qwen2.5-7b-instruct"
+}

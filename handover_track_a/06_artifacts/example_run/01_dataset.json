@@ -1,0 +1,10 @@
+{
+  "cutoff_block": 18259265,
+  "cutoff_block_hash": "0xdbf704c9bd8c139d3e60071cb60dcca17a138b40c5522975249911290fa00d3d",
+  "dataset_id": "weth-wbtc-is-v1-c18259265",
+  "dataset_root": "0xb7916933e6eea291af3657b1619aeb8c4c2d1fc08bf089b3bedc3c50d6fdd632",
+  "entry_block": 18259365,
+  "files": 2895,
+  "horizon_blocks": 7200,
+  "table_in_files": true
+}
