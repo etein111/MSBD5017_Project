@@ -1,122 +1,80 @@
-# Agent 部分 · 2 分钟讲解
+# Agent 部分 · 2 分钟讲解（含真实数据）
 
-> 叶川 · Track A（agent）。英文讲稿，中文说明。时长 ~2 分钟（约 280 词 @ 140–150 wpm）。
+> 叶川 · Track A。英文讲稿 + 中文说明。5 页，约 2 分钟（约 290 词）。
+> 数字全部来自本地/集群真实跑出的结果（`runs/replay-llm`、`runs/replay-final`）。
 
 ---
 
 ## 0. 你在 PPT 里的位置
 
-团队按**数据流**顺序讲最顺：
-
 ```
-① 问题 + 系统总览      （叶川，~30s）
-② 数据 PIT             （张歆洁，2min）
-③ Agent ← 你在这里     （叶川，2min）
-④ 合约 + 验证          （张沛，2min）
-⑤ 结果 + 下一步        （收尾）
+① 问题+总览（你）→ ② 数据（张歆洁）→ ③ Agent（你，这里）→ ④ 验证（张沛）→ ⑤ 收尾
 ```
 
-**结论：你在「中段偏后」——紧接在数据之后、验证之前。** 理由：数据是「输入」，agent 是「把输入变成信号」，验证是「检查信号」。你上一环交给你的东西（钉死的数据）是你开场的抓手，你产出的东西（可重放的信号）正好交给下一环去验证。这样三人的话能自然衔接。
-
-如果你同时讲①（问题），那你就是「最前 + 中段」两处出场。
+中段偏后：上一环交给你钉死的数据，你产出可重放的信号，交给下一环验证。
 
 ---
 
-## 1. Slide 1 — Agent 的职责（≈ 30s）
+## Slide 1 — 职责（≈ 20s）
 
-**On-slide:**
-
-> **Agent: turns pinned data into a verifiable signal — by choosing, not computing.**
->
-> - Input: point-in-time data from Track B.
-> - Output: a typed `SignalPlan` that anyone can replay.
-> - The agent **never places a trade** and **never computes a number**.
+**On-slide:** 三环链路 `Data → **Agent** → Verify`；三个要点：Input / Output / Never。
 
 **Script:**
 
-The agent sits between the data and the verification. It takes the point-in-time data my teammate just described, and turns it into a signal. The key decision we made: the agent **chooses, it does not compute**. It never calculates a number, and it never places a trade — it only emits a plan that anyone can replay and backtest.
+The agent sits between the data and the verification. It takes point-in-time data and turns it into a signal. The key decision: the agent **chooses, it does not compute**. It never calculates a number and never places a trade — it emits a plan anyone can replay.
 
 ---
 
-## 2. Slide 2 — 怎么做：选而不算（≈ 45s）
+## Slide 2 — 怎么做（≈ 35s）
 
-**On-slide:**
-
-> **Choosing, not computing.**
->
-> - 7 strategy templates, fixed in code.
-> - The LLM picks: **template + direction + threshold** — nothing else.
-> - A **deterministic executor** turns that choice into a signal, bit-for-bit.
+**On-slide:** 5 步流程（7 模板 → 三字段 → 确定性展开 → 执行器 → 可读代码）+ 7 模板表。
 
 **Script:**
 
-How? We give the model seven strategy templates — trend-following, mean-reversion, and so on — all fixed in code. The model only picks **one template, one direction, and one threshold**. It cannot invent a metric, an operator, or a window.
-
-Then a **deterministic executor** turns that choice into a signal. Same input, same output, every time — so a third party can recompute it bit-for-bit. That's what makes verification possible downstream.
+Seven strategy templates are fixed in code. The model only picks **a template, a direction and a threshold** — it cannot invent a metric or a window. A deterministic executor then turns that choice into a signal, bit-for-bit. And because the plan is typed, we can render it as **readable strategy code** for review, or hand it to a bot through a small CLI.
 
 ---
 
-## 3. Slide 3 — 诚实边界 + 回应老师（≈ 45s）
+## Slide 3 — 一个真实例子（≈ 30s）
 
-**On-slide:**
-
-> **We prove *when* the input existed — not that the reasoning is sound.**
->
-> - ✅ Committed before outcome; replayable; verifiable.
-> - ❌ Not: profitability, or "the reasoning was correct".
+**On-slide:** WETH @ 18,259,265 的五段卡片（指标 → 回答 → 计划 → 代码 → 验证）。
 
 **Script:**
 
-One thing we state carefully, because it's easy to overclaim: what we commit to is **when the input existed**, not **that the reasoning was sound**. The chain proves timing; the replay proves the signal follows from the inputs. It does not prove the strategy is good, or profitable.
-
-And that's exactly the scope the reviewers asked us to keep narrow. On their suggestions — automated template discovery and an agent loop that tunes its own parameters — we've marked both as the natural next step, not part of this semester's claim.
+One real run. The model saw 12-hour momentum of 2.5% and volume z-score of 1.65. It answered: trend-following, buy, 1% threshold. That becomes the plan `momentum > 1%`, and the executor produced a buy. The verifier passed all four levels — complete. About eight seconds.
 
 ---
 
-## 4. Slide 4 — 转场（≈ 10s）
+## Slide 4 — 结果（≈ 25s）★ 数据页
 
-**On-slide:**
-
-> **A plan, a hash, ready to be committed — handing off to verification.**
+**On-slide:** 条形图 A/B/C + rule 基线（IS/OOS 命中率）+ 四条发现。
 
 **Script:**
 
-So the agent's output is one typed plan with one hash — nothing else. That hash is exactly what my teammate commits on-chain and verifies. Over to the verification.
+Across the full window, 104 signals per configuration. Two honest findings. First, the agent **does adapt** — it used four different templates in each window, not one fixed rule. Second, anchoring is **free**: config C reuses B on 104 of 104 signals, and every one is fully verifiable. But PIT does **not** narrow the in-sample / out-of-sample gap, and the LLM's hit rate is **below** the simple rule baseline. We report that as it is.
 
----
-
-## 5. 老师评语 → 怎么融入
-
-| 老师建议 | 落在谁 | 你怎么处理 |
+| config | IS | OOS |
 |---|---|---|
-| **Distinguish timely input commitments from proof of sound reasoning** | Agent（你） | Slide 3 原话回应，这是你这段最重要的诚实句 |
-| **Adaptive template (automated template discovery)** | Agent（你） | 放 future work，Slide 3 一句话带过 |
-| **Explore an agent loop for tuning parameters** | Agent（你） | 同上，Slide 3 与「automated discovery」并提 |
-| **Have the agent write strategy code for review/backtest, not place trades** | Agent（你） | Slide 1 已强调「never places a trade, emits a plan to replay/backtest」——我们本来就是这么做的，讲出来即可 |
-| **Narrow the research question to fit the timeline** | 全体 | Slide 3 收口「这是本学期的 scope」 |
-| **RPC rate / block-range / historical limits, cache + backoff** | 数据（张歆洁） | 不在你这段，但 Q&A 备好一句 |
-| **Binance / Birdeye / OKX APIs** | 数据（张歆洁） | 同上 |
-| **ZK-proof validation to hide parameters** | 合约/验证（张沛） | 不在你这段 |
-| **Cross-chain timestamped provenance** | 合约/验证（张沛） | 不在你这段 |
-| **APIs for DeFi trading bots** | 全体 future work | 可放收尾页 |
-
-**原则：** 你这段只认领落在 agent 上的评语（timely input / adaptive template / agent loop / 不直接下单），其余留给对应队友，避免抢话、也避免这段超时。
+| A free text | 62.5% | 50.0% |
+| B LLM | 57.6% | 46.2% |
+| C LLM + anchor | 57.6% | 46.2% |
+| rule baseline | 73.3% | 66.7% |
 
 ---
 
-## 6. Agent 相关备答（被追问时用）
+## Slide 5 — 边界 + 转场（≈ 10s）
 
-**Q: 模型到底算了什么？**
-It computes nothing. It only reads a pre-computed table and picks template + direction + threshold. Every number is computed by the deterministic executor.
+**On-slide:** ✅ 我们能证明 / ❌ 我们不声称 + 已交付（可读代码、CLI、agent 自调参）+ 转场。
 
-**Q: 那模型有什么价值？**
-It's the decision layer — which regime, which template, how aggressive the threshold. That choice is real judgment; the arithmetic is just replayable mechanics.
+**Script:**
 
-**Q: 7 个模板是不是太少？**
-Deliberately bounded — it makes the plan hash enumerable and the trial count auditable. Automated template discovery is the future work, exactly as the reviewer suggested.
+What we commit to is **when the input existed**, not that the reasoning was sound. And beyond the slides, we also shipped plan-to-code, a bot-facing CLI, and an agent loop that tunes its own parameters. One plan, one hash — over to verification.
 
-**Q: 你的 agent 会自己下单吗？**
-No. It emits a plan for review and backtesting. Trading is out of scope for this research.
+---
 
-**Q: 温度 0 能保证可复现吗？**
-It removes sampling noise, and we record prompt hash + model id. We only require the executor to be bit-exact; the plan is replayed, not regenerated.
+## 备用事实（答问）
+
+- LLM 模板分布：IS carry 19 / mean-reversion 13 / trend 12 / volume 8；OOS trend 16 / carry 15 / mean-reversion 11 / volume 10。
+- θ 分布很散（0.002–1.72），不是默认值锚定。
+- A 与 B 的 IS−OOS 差距：12.5 个百分点 vs 11.4 个百分点，CI 重叠 → H3 不支持。
+- 全部为纸面收益、未计费用；不做显著性声明。

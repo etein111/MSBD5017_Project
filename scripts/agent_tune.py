@@ -28,6 +28,7 @@ sys.path.insert(0, str(REPO))
 from agent.executor import EXECUTOR_VERSION, execute  # noqa: E402
 from agent.llm import VLLMCaller  # noqa: E402
 from agent.planner import PlanChoice, build_plan  # noqa: E402
+from agent.planner.prompt import render_catalogue  # noqa: E402
 from data.replay import ENTRY_DELAY, HORIZON_BLOCKS, schedule  # noqa: E402
 from schemas.plan import BlockRef, Direction  # noqa: E402
 from scripts.i1_replay_from_dataset import (  # noqa: E402
@@ -47,6 +48,7 @@ class Trial:
     theta: str
     signals: int
     hit_rate: float | None
+    note: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -56,6 +58,7 @@ class Trial:
             "theta": self.theta,
             "signals": self.signals,
             "hit_rate": self.hit_rate,
+            "note": self.note,
         }
 
 
@@ -76,15 +79,24 @@ def evaluate(choice: PlanChoice, item) -> float | None:
     return sign * item.forward > 0
 
 
-def evaluate_window(choice: PlanChoice, items) -> Trial:
+def evaluate_window(choice: PlanChoice, items) -> Trial | None:
+    """Score one candidate over the window; ``None`` when the proposal is invalid.
+
+    The model can propose a theta outside the template's range (it once sent
+    ``-0.04`` for ``mean_reversion``, whose theta is a positive magnitude). That
+    is a rejected trial, not a crash: the loop records it and asks again.
+    """
     hits = 0
     traded = 0
-    for item in items:
-        hit = evaluate(choice, item)
-        if hit is None:
-            continue
-        traded += 1
-        hits += int(hit)
+    try:
+        for item in items:
+            hit = evaluate(choice, item)
+            if hit is None:
+                continue
+            traded += 1
+            hits += int(hit)
+    except ValueError:
+        return None
     return Trial(
         round=0,
         template_id=choice.template_id,
@@ -97,18 +109,19 @@ def evaluate_window(choice: PlanChoice, items) -> Trial:
 
 def history_prompt(history: list[Trial]) -> str:
     lines = [
-        "Round | template | direction | theta | signals | hit rate",
+        "Round | template | direction | theta | signals | hit rate | note",
     ]
     for trial in history:
         hit = "—" if trial.hit_rate is None else f"{trial.hit_rate:.3f}"
         lines.append(
             f"{trial.round} | {trial.template_id} | {trial.direction} | "
-            f"{trial.theta} | {trial.signals} | {hit}"
+            f"{trial.theta} | {trial.signals} | {hit} | {trial.note or '—'}"
         )
     lines.append("")
     lines.append(
         "Propose the next strategy: a template, a direction and a threshold. "
-        "Keep the threshold inside the template's allowed range."
+        "theta is a positive magnitude and must sit inside the template's allowed "
+        "range; a candidate with 0 signals is not useful."
     )
     return "\n".join(lines)
 
@@ -118,8 +131,9 @@ def propose(caller: VLLMCaller, history: list[Trial]) -> PlanChoice:
         {
             "role": "system",
             "content": (
-                "You tune a quantitative strategy over seven fixed templates. "
-                "Propose one candidate as JSON only."
+                "You tune a quantitative strategy over a fixed template catalogue. "
+                "Pick exactly one template and a threshold inside its allowed range.\n\n"
+                + render_catalogue()
             ),
         },
         {"role": "user", "content": history_prompt(history)},
@@ -155,6 +169,19 @@ def main(argv: list[str] | None = None) -> int:
         for rnd in range(1, args.rounds + 1):
             choice = propose(caller, history)
             trial = evaluate_window(choice, items)
+            if trial is None:
+                rejected = Trial(
+                    round=rnd,
+                    template_id=choice.template_id,
+                    direction=choice.direction,
+                    theta=choice.theta,
+                    signals=0,
+                    hit_rate=None,
+                    note="rejected: theta outside the template's allowed range",
+                )
+                history.append(rejected)
+                print(json.dumps({**rejected.to_dict(), "rejected": True}), flush=True)
+                continue
             trial = Trial(
                 round=rnd,
                 template_id=trial.template_id,

@@ -23,7 +23,7 @@
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
 | **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
-**测试：482 passed**（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
+**测试：512 passed, 3 skipped**（含队友新合入的测试）（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
 
 **新增依赖：** Track C 的 `eth-abi`（verifier 的 ABI 编解码），已在 `pyproject.toml` 声明。个人部署环境（如 SuperPOD 的 `m5017`）需自行安装——这是环境配置，不属于项目范围。
@@ -1021,6 +1021,36 @@ B 不再被错误锚定、跑批前 warmup、文件清单单独落盘、预算�
 | 每 (cutoff, asset) 一份 manifest | 每个资产的指标表不同，所以 bundle 里只含该资产的表；envelope 集合仍是父数据集的全集（暂未按池子裁剪，L1 抽样时再优化） |
 
 ---
+
+## 5.10 A 配置 + LLM 全窗口 + 评审建议的扩展（2026-11-26）
+
+### 全窗口回放：A / B / C（真实数据，104 信号/配置）
+
+作业 `815812`（LLM B/C）与 `819080`（A）：
+
+| config | signals | committed | `V_complete` | IS hit | OOS hit | gap [95% CI] |
+|---|---:|---:|---:|---:|---:|---|
+| A（自由文本） | 104 | 0 | 0.000 | 62.5% | 50.0% | +12.5 pts [−18.1, +43.1] |
+| B（LLM 计划） | 104 | 0 | 0.000 | 57.6% | 46.2% | +11.4 pts [−17.3, +39.1] |
+| C（B + 上链） | 104 | 104 | **1.000** | 57.6% | 46.2% | +11.4 pts |
+| rule 基线 | 104 | — | — | 73.3% | 66.7% | +6.7 pts |
+
+**三条诚实的结论：**
+
+1. **LLM 确实在适应**：IS 用了 4 个模板（carry 19 / mean-reversion 13 / trend 12 / volume 8），OOS 也是 4 个（trend 16 / carry 15 / mean-reversion 11 / volume 10）；θ 分布很散（0.002–1.72），不是默认值锚定。
+2. **上链是免费的**：C 在 104/104 个 `signal_id` 上复用 B，`V_complete=100%`，质量零差异。
+3. **H3 不成立、LLM 不如规则基线**：A 的 IS−OOS 差距 12.5 个百分点、B 是 11.4，CI 大幅重叠 → PIT 没有缩小差距；LLM 的 IS 命中率 57.6% 低于规则基线的 73.3%。两者都如实报告，不做显著性声明。
+
+### 评审建议 → 已交付
+
+| 建议 | 实现 | 测试 |
+|---|---|---|
+| write strategy code, not place trades | `agent/planner/codegen.py::plan_to_code` 把计划渲染成可读 Python | 4 条 |
+| APIs so DeFi bots can use | `agent/cli.py`：`plan-to-code` / `execute`（调用同一个纯执行器） | 2 条 |
+| adaptive template / agent-loop tuning | `scripts/agent_tune.py`：LLM 在 IS 上迭代 6 轮，冻结最优 | 2 条 |
+| A 配置数据缺口 | `scripts/i1_replay_a.py`：free-text 全窗口 | — |
+
+`agent_tune` 第一次跑时 6 轮全被拒：prompt 里漏了模板目录（θ 允许范围），模型给出 0.75 / −0.65 这类越界值。把 `render_catalogue()` 放进 system prompt、并在历史里回显拒绝原因后重跑。
 
 ## 6. 阻塞项（需要人决定）
 

@@ -108,3 +108,32 @@ def test_agent_tune_evaluate_is_directional(tmp_path) -> None:
     )
     buy = PlanChoice(template_id="trend_follow", direction="BUY", theta="0.01")
     assert evaluate(buy, item) is True
+
+
+def test_agent_tune_rejects_an_out_of_range_theta_instead_of_crashing(tmp_path) -> None:
+    from scripts.agent_tune import evaluate_window
+    from scripts.i1_run import Item
+    from verifier import artifacts
+    from verifier.demo import build as build_demo
+
+    scenario = build_demo(tmp_path / "demo")
+    manifest = artifacts.load_manifest(scenario.bundle)
+    table = artifacts.load_table(scenario.bundle)
+    item = Item(
+        point={
+            "dataset_id": manifest.dataset_id,
+            "cutoff_block": manifest.cutoff_block,
+            "entry_block": scenario.commitment.entry_block,
+            "horizon_end_block": scenario.commitment.horizon_end_block,
+        },
+        asset="WETH",
+        manifest=manifest,
+        table=table,
+        table_bytes=b"{}",
+        envelope_bytes={},
+        stamp="2026-10-01T00:00:00Z",
+        forward=Decimal("0.02"),
+    )
+    # mean_reversion's theta is a positive magnitude; -0.04 is out of range.
+    bad = PlanChoice(template_id="mean_reversion", direction="BUY", theta="-0.04")
+    assert evaluate_window(bad, [item]) is None
