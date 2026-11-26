@@ -5,7 +5,7 @@ the Methods chapter. It describes what the code does as of 2026-11-18 and must s
 consistent with `docs/trust_model.md`, which is the authoritative per-level table.
 Dataset figures come from `docs/track_b_acceptance.md`; experiment results belong in R4.
 Updated 2026-11-23 for the interim feedback: §3.0 scope, §3.2a data-access limits, live
-figures in §3.4, strategy privacy in §3.5. Live figures updated to 2026-11-25 (30
+figures in §3.4, strategy privacy in §3.5. Live figures updated to 2026-11-26 (34
 commitments); the final count follows when the live run ends on 2026-11-28.*
 
 ---
@@ -105,7 +105,7 @@ backfill and the live run.
 | Request rate and reliability | On public dRPC: dropped connections, TLS record-layer errors, truncated responses and HTTP 308/408 during the 40 h backfill | Retries cover these and HTTP 429/5xx. Client-side pacing at 4–5 requests/s; up to 4 attempts per request with exponential backoff (1, 2, 4 s), honouring `Retry-After` up to 60 s; after a process exits, the backfill restarts from the first missing query with 60–300 s delays |
 | Concurrent load | Verifying two signals in parallel hit 39 `503`s across two providers (2026-11-21) | Verification runs one signal at a time; that day each then passed on its first run |
 | Historical access | Mainnet archive state was readable at both window starts; public Sepolia nodes have pruned logs near the ledger's deploy block | Index only the blocks the day's commitments landed in; a full duplicate rescan needs an archive Sepolia node |
-| Bundle host | Some manifest downloads from `raw.githubusercontent.com` failed (TLS errors on 2026-11-20 and 11-22, a failed download on 11-25); on 2026-11-24 it answered HTTP 503 for 5–66 of the 2,896 envelope files in each of three ~55-min full re-fetches. Both are reported as `MISSING_MANIFEST` | Rerun the signal; the remote files matched the local copies byte for byte each time. On 11-24 the four signals were verified from a local checkout of the data repository at the committed hash instead (§3.4) |
+| Bundle host | Some manifest downloads from `raw.githubusercontent.com` failed (TLS errors on 2026-11-20 and 11-22, a failed download on 11-25); on 2026-11-24 it answered HTTP 503 for 5–66 of the 2,896 envelope files in each of three ~55-min full re-fetches, and on 11-26 two runs of one signal lost 1,546 and 2,516 files while the data providers also refused or dropped requests. Both are reported as `MISSING_MANIFEST` | Rerun the signal; the remote files matched the local copies byte for byte each time. On 11-24 the four signals were verified from a local checkout of the data repository at the committed hash instead (§3.4) |
 
 **Caching.** Every answer is stored in SQLite under its exact query. Because live queries
 sit on the same 100-block grid every day, consecutive runs share most queries: the first
@@ -158,17 +158,21 @@ a cross-chain commitment and prove nothing. The verifier instead orders the cuto
 the commitment by block *timestamp*, converting the finality depth to a duration at 12 s
 per slot. The live submitter enforces `commit < entry` off chain, refusing to send once
 the mainnet head is within 10 blocks of the entry block and recording that head in its
-receipt. As of 2026-11-25 the live run has made 30 commitments over eight days, and all 30
+receipt. As of 2026-11-26 the live run has made 34 commitments over nine days, and all 34
 verify `complete`, with all 2,896 envelopes of each re-fetched from two providers (Alchemy
 and dRPC). All but four were verified from their public URLs. For the four of 11-24 the
 bundle host kept failing (§3.2a), so they were verified from a clean checkout of the data
 repository at the commit hash their URIs name; that checkout's git tree hash for the
 bundles equals the one GitHub serves at that hash, so the bytes checked are the bytes
 published, but those four do not show that the public URL itself was reachable. Each
-commitment landed 2,557–5,725 s after its cutoff (median 3,943 s) against a required
+commitment landed 2,557–5,725 s after its cutoff (median 3,895 s) against a required
 768 s, and the mainnet head was at least 336 blocks before entry when it was sent
-(`eval/results/live/`). Eleven of the 30 needed more than one verifier run (15 extra runs
+(`eval/results/live/`). Twelve of the 34 needed more than one verifier run (18 extra runs
 in all) because a provider or the bundle host failed to answer; no run found a mismatch.
+One send also failed after its transaction was mined (2026-11-26): the settlement RPC
+returned the receipt but no header for its block, so the record was rebuilt from the
+chain, with the transaction input checked byte for byte against the calldata the
+submitter builds, and the submitter now retries that read.
 
 ## 3.5 What the design does not prove
 
