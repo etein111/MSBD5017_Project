@@ -1,6 +1,6 @@
 # Agent 部分 · PPT 详细版（含图表 + 真实数据）
 
-> 叶川 · Track A。每页给：**PPT 上放什么**（含图表画法 + 真实数据）+ **讲稿**（英文）。
+> 叶川 · AI agent 部分。每页给：**PPT 上放什么**（含图表画法 + 真实数据）+ **讲稿**（英文）。
 > 数据全部来自本地真实跑出的结果（`runs/i1-gpu-demo`、`runs/replay-final`），不是示意。
 
 ---
@@ -24,7 +24,7 @@
 ```
   ┌──────────┐      ┌─────────────────┐      ┌──────────┐
   │  Data    │ ───▶ │      Agent       │ ───▶ │ Verify   │
-  │ (Track B)│      │  ← 高亮这一格      │      │ (Track C)│
+  │  (data)  │      │  ← 高亮这一格      │      │(verifier)│
   │ PIT 数据  │      │ 选模板，不算数      │      │ L0–L3    │
   └──────────┘      └─────────────────┘      └──────────┘
 ```
@@ -33,7 +33,7 @@ PPT 画法：三个圆角矩形 + 两个箭头；中间矩形用主题色高亮�
 
 **三个要点（右侧或下方，各一行）：**
 
-- **Input** — point-in-time data (Track B)
+- **Input** — point-in-time data (data layer)
 - **Output** — a typed `SignalPlan` anyone can replay
 - **Never places a trade · never computes a number**
 

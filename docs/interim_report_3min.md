@@ -15,9 +15,9 @@
 
 > **Team & roles**
 >
-> - **Ye Chuan** — AI agent & deterministic pipeline (Track A)
-> - **Zhang Xinjie** — on-chain data & provenance (Track B)
-> - **Zhang Pei** — smart contract & verification (Track C)
+> - **Ye Chuan** — AI agent & deterministic pipeline
+> - **Zhang Xinjie** — on-chain data & provenance
+> - **Zhang Pei** — smart contract & verification
 >
 > **Problem: AI "research agents" can't prove when they knew something.**
 >
@@ -29,9 +29,9 @@
 
 > **成员与分工**
 >
-> - **叶川** — AI 代理与确定性管线（Track A）
-> - **张歆洁** — 链上数据与溯源（Track B）
-> - **张沛** — 智能合约与验证（Track C）
+> - **叶川** — AI 代理与确定性管线
+> - **张歆洁** — 链上数据与溯源
+> - **张沛** — 智能合约与验证
 >
 > **痛点：AI「研究代理」无法证明它是在什么时候知道某条信息的。**
 >
