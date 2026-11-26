@@ -215,6 +215,32 @@ def test_receipt_without_the_event_is_an_error(commit):
         sub.submit(commit)
 
 
+def test_header_lag_after_receipt_is_retried():
+    """2026-11-26: the RPC returned the receipt, then ``null`` for its block."""
+    from verifier.chain import DataUnavailable
+
+    class Lagging(_FakeSettlement):
+        misses = 2
+
+        def header(self, number):
+            if self.misses:
+                self.misses -= 1
+                raise DataUnavailable("no header")
+            return super().header(number)
+
+    waits = []
+    settlement = Lagging()
+    sub = _submitter(_fake_runner(), settlement=settlement, sleep=waits.append)
+    assert sub._header_after_receipt(5).number == 5
+    assert len(waits) == 2
+
+    never = Lagging()
+    never.misses = 99
+    sub = _submitter(_fake_runner(), settlement=never, sleep=waits.append)
+    with pytest.raises(DataUnavailable):
+        sub._header_after_receipt(5, attempts=3)
+
+
 def test_private_key_never_leaks_into_errors(commit):
     runner = _fake_runner(returncode=1, stderr=f"bad key {ANVIL_KEY} rejected")
     sub = _submitter(runner, mainnet=_FakeMainnet(0))

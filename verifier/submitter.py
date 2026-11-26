@@ -31,12 +31,13 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from collections.abc import Callable, Sequence
 from typing import Any, Final
 
 from eth_utils import keccak
 
-from .chain import JsonRpcChain
+from .chain import DataUnavailable, JsonRpcChain
 from .commitment import SIGNAL_COMMITTED_TOPIC0, decode_commit_signal_log
 from .ledger import ChainCommit
 
@@ -95,6 +96,7 @@ class CastSubmitter:
         settlement: JsonRpcChain | None = None,
         mainnet: JsonRpcChain | None = None,
         entry_margin: int = 0,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not (ledger.startswith("0x") and len(ledger) == 42):
             raise ValueError(f"not an address: {ledger!r}")
@@ -107,6 +109,7 @@ class CastSubmitter:
         self.chain_id = chain_id
         self.timeout = timeout
         self._run = runner
+        self._sleep = sleep
         self.settlement = settlement or JsonRpcChain(rpc_url, chain_id=chain_id, name="settlement")
         self.mainnet = mainnet
         self.entry_margin = entry_margin
@@ -190,6 +193,20 @@ class CastSubmitter:
             raise SubmitError(f"cast send printed no receipt: {out[:500]!r}") from None
         return self._read_receipt(receipt, commit, mainnet_head)
 
+    def _header_after_receipt(self, block: int, attempts: int = 10, wait: float = 3.0):
+        """The header of the block a receipt names. A load-balanced RPC can hand out
+        the receipt before the node answering ``eth_getBlockByNumber`` has that block
+        (2026-11-26: ``null`` for the block just mined), so retry for a while. The
+        transaction is already on chain at this point; raising loses its record."""
+        for attempt in range(attempts):
+            try:
+                return self.settlement.header(block)
+            except DataUnavailable:
+                if attempt == attempts - 1:
+                    raise
+                self._sleep(wait)
+        raise AssertionError("unreachable")
+
     def _read_receipt(
         self, receipt: dict[str, Any], commit: ChainCommit, mainnet_head: int | None
     ) -> dict[str, Any]:
@@ -212,7 +229,7 @@ class CastSubmitter:
         if event["agent"] != self.agent:
             raise SubmitError(f"event agent {event['agent']} != signer {self.agent}")
         block = int(str(receipt["blockNumber"]), 0)
-        header = self.settlement.header(block)
+        header = self._header_after_receipt(block)
         return {
             "mode": "chain",
             "chain_id": self.chain_id,
