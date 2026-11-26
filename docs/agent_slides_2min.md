@@ -68,7 +68,7 @@ Across the full window, 104 signals per configuration. Two honest findings. Firs
 
 **Script:**
 
-What we commit to is **when the input existed**, not that the reasoning was sound. And beyond the slides, we also shipped plan-to-code, a bot-facing CLI, and an agent loop that tunes its own parameters. One plan, one hash — over to verification.
+What we commit to is **when the input existed**, not that the reasoning was sound. And beyond the slides, we also shipped plan-to-code, a bot-facing CLI, and an agent loop that tried six templates on IS and froze the best one. One plan, one hash — over to verification.
 
 ---
 
@@ -77,4 +77,5 @@ What we commit to is **when the input existed**, not that the reasoning was soun
 - LLM 模板分布：IS carry 19 / mean-reversion 13 / trend 12 / volume 8；OOS trend 16 / carry 15 / mean-reversion 11 / volume 10。
 - θ 分布很散（0.002–1.72），不是默认值锚定。
 - A 与 B 的 IS−OOS 差距：12.5 个百分点 vs 11.4 个百分点，CI 重叠 → H3 不支持。
+- 调参 6 轮：flow_pressure 1.5（66.7%，3 信号）→ volume_spike 1.8（42.9%）→ trend 0.01（33.3%）→ mean-rev 0.005（27.3%）→ liquidity_shock 0.1（33.3%）→ breakout 0.005（50%）；最优是第 1 轮，但样本极小（n=3），只作机制演示。
 - 全部为纸面收益、未计费用；不做显著性声明。
