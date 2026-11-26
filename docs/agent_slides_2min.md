@@ -51,7 +51,7 @@ One real run. The model saw 12-hour momentum of 2.5% and volume z-score of 1.65.
 
 **Script:**
 
-Across the full window, 104 signals per configuration. Two honest findings. First, the agent **does adapt** — it used four different templates in each window, not one fixed rule. Second, anchoring is **free**: config C reuses B on 104 of 104 signals, and every one is fully verifiable. But PIT does **not** narrow the in-sample / out-of-sample gap, and the LLM's hit rate is **below** the simple rule baseline. We report that as it is.
+Across the full window, 104 signals per configuration. Three findings. First, the agent **does adapt** — it used four different templates in each window, not one fixed rule. Second, anchoring is **free**: config C reuses B on 104 of 104 signals, and every one is fully verifiable. But PIT does **not** narrow the in-sample / out-of-sample gap, and the LLM's hit rate is **below** the simple rule baseline. We report that as it is.
 
 | config | IS | OOS |
 |---|---|---|
@@ -79,3 +79,19 @@ What we commit to is **when the input existed**, not that the reasoning was soun
 - A 与 B 的 IS−OOS 差距：12.5 个百分点 vs 11.4 个百分点，CI 重叠 → H3 不支持。
 - 调参 6 轮：flow_pressure 1.5（66.7%，3 信号）→ volume_spike 1.8（42.9%）→ trend 0.01（33.3%）→ mean-rev 0.005（27.3%）→ liquidity_shock 0.1（33.3%）→ breakout 0.005（50%）；最优是第 1 轮，但样本极小（n=3），只作机制演示。
 - 全部为纸面收益、未计费用；不做显著性声明。
+
+---
+
+## 讲稿全文（直接念，不含标注）
+
+> 约 295 词 · 2 分钟。
+
+The agent sits between the data and the verification. It takes point-in-time data and turns it into a signal. The key decision: the agent chooses, it does not compute. It never calculates a number and never places a trade — it emits a plan anyone can replay.
+
+Seven strategy templates are fixed in code. The model only picks a template, a direction and a threshold — it cannot invent a metric or a window. A deterministic executor then turns that choice into a signal, bit-for-bit. And because the plan is typed, we can render it as readable strategy code for review, or hand it to a bot through a small CLI.
+
+One real run. The model saw 12-hour momentum of 2.5% and volume z-score of 1.65. It answered: trend-following, buy, 1% threshold. That becomes the plan momentum > 1%, and the executor produced a buy. The verifier passed all four levels — complete. About eight seconds.
+
+Across the full window, 104 signals per configuration. Three findings. First, the agent does adapt — it used four different templates in each window, not one fixed rule. Second, anchoring is free: config C reuses B on 104 of 104 signals, and every one is fully verifiable. Third, PIT does not narrow the in-sample / out-of-sample gap, and the LLM's hit rate is below the simple rule baseline. We report that as it is.
+
+What we commit to is when the input existed, not that the reasoning was sound. And beyond the slides, we also shipped plan-to-code, a bot-facing CLI, and an agent loop that tried six templates on IS and froze the best one. One plan, one hash — over to verification.
