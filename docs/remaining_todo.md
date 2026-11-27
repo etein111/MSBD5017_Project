@@ -1,6 +1,6 @@
 # 剩余待办与分工（2026-11-15 快照）
 
-> **2026-11-26 晚更新：I3 实盘到 11-26 结束，不再跑到 11-28。** 共 9 天（11-18 ~ 11-26）、34 个真实承诺（trial 1–34），全部验证 `complete`，已超过 ≥ 24 的验收线；再跑两天只多 8 个同规则、同资产的信号，不改变结论。最后一批的 horizon 约 11-27 16:20（HKT）finalized，届时跑一次 `live_summary --fetch-prices` 得到最终表（34 个全部到期）。R4/R5 引用实盘数字请按 34 个。
+> **2026-11-26 晚更新：I3 实盘到 11-26 结束，不再跑到 11-28。** 共 9 天（11-18 ~ 11-26）、34 个真实承诺（trial 1–34），全部验证 `complete`，已超过 ≥ 24 的验收线；再跑两天只多 8 个同规则、同资产的信号，不改变结论。最后一批的 horizon 已于 11-27 finalized，最终表已生成：34 个全部到期，方向性 13 个中 6 个命中。R4/R5 引用实盘数字请按 34 个。
 
 > **2026-11-26 更新：** I3 实盘已跑 9 天（11-18 ~ 11-26），累计 34 个真实承诺（trial 1–34），全部验证 `complete`。11-26 提交器在发完两笔后因 Sepolia RPC 暂缺区块 header 崩溃，记录已从链上重建、提交器已加重试；WBTC BUY 验证第 4 次才通过（provider / bundle host / 本机网络先后出问题，无不一致）。实盘**跑到 11-28**，预计共 42 个。
 
@@ -57,9 +57,9 @@
 | 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ✅ 已完成（34 / 24），11-26 结束 | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-26 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2h；11-24 的 bundle 从固定 SHA 的本地检出读取，其余都走公开 URL）。**11-26 提前结束**（原计划跑到 11-28、共 42 个）：34 个已超过验收线，多出的 8 个信号同规则同资产，不改变结论。每日流程见 `sepolia_handoff.md` §8.3 |
 | 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | ✅ 已关闭（11-26） | 指标表是**按 cutoff** 算的，凡是被承诺的数据集都已附表：实盘 `live_daily.py` 每个资产一份 manifest 附表（`ebcadfd`），回放 `i1_replay_from_dataset.py` 每个回放点用 `attach_table` 附表，承诺的都是附表后的 root。B7 的两个父数据集横跨 6 个月、没有单一 cutoff，放一张表没有意义，所以按设计只含 envelope，不再改 |
 | 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
-| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 为最终的 34 个；11-27 价格到期后只补到期结果） |
+| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 为最终的 34 个；11-27 到期结果已补齐，最终表见第 6 条） |
 | 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
-| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-26：34 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 3,895 s；30 个已到期，方向性 11 个中 4 个命中（样本小且相关，只做描述）。11-26 那批约在 11-27 16:20（HKT）finalized，届时再跑一次得到最终表 |
+| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-26：34 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 3,895 s；34 个全部到期，方向性 13 个中 6 个命中，平均方向毛收益 +0.53%（样本小且相关，只做描述）。11-26 两个 BUY 均命中（WETH +2.81%、WBTC +1.98%）。最终表已生成（11-27），4 个新价格经 Alchemy 核对一致 |
 | 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ 需本人在 Alchemy 后台操作 | key 在截图里出现过；免费档，风险只是额度被用。I3 已结束，**11-27 跑完最终表**（会用这个 key 核对价格）之后即可重新生成；新 key 写回 `~/.msbd5017/mainnet_rpc.env` |
 
 #### 张歆洁已完成（汇总，11-18）

@@ -378,7 +378,8 @@ landed 3,157–3,481 s after the cutoff timestamp (L0 needs 768 s). Index over b
 ≥ 24 the plan asks for; the planned 11-27 and 11-28 batches (8 more signals from the same
 two rules on the same two assets) were dropped. The last horizon ends at mainnet block
 `26505253` (about 2026-11-27 08:20 UTC finalized); `scripts.live_summary --fetch-prices`
-after that gives the final table.
+after that gives the final table. Run on 2026-11-27, it matured all 34: both 11-26 BUYs hit
+(WETH +2.81%, WBTC +1.98%), for a final 6 of 13 directional hits.
 
 **The first send crashed after two commitments.** `cast send` returned the receipt for the
 WETH SELL transaction (block `12214740`), but the submitter's follow-up

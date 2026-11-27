@@ -45,12 +45,12 @@
     "note": "Sepolia commit timestamp minus mainnet cutoff timestamp; L0 needs ≥ 768 s"
   },
   "outcomes": {
-    "matured": 30,
-    "pending": 4,
-    "directional_matured": 11,
-    "hits": 4,
-    "hit_rate": 0.36363636363636365,
-    "mean_directional_return": "0.001919908590539768891872729673",
+    "matured": 34,
+    "pending": 0,
+    "directional_matured": 13,
+    "hits": 6,
+    "hit_rate": 0.46153846153846156,
+    "mean_directional_return": "0.005304947134283928022474361954",
     "note": "gross, paper-trading only; tiny and correlated sample (same-day WETH/WBTC move together, the BUY and SELL rules mirror each other): descriptive, no significance claim"
   },
   "rows": [
@@ -826,8 +826,8 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 1,
-      "forward_return": null,
-      "hit": null
+      "forward_return": "0.028064020999132808734420403",
+      "hit": true
     },
     {
       "day": "2026-11-26",
@@ -851,7 +851,7 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 1,
-      "forward_return": null,
+      "forward_return": "0.028064020999132808734420403",
       "hit": null
     },
     {
@@ -876,8 +876,8 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 4,
-      "forward_return": null,
-      "hit": null
+      "forward_return": "0.019781297250620797747146276",
+      "hit": true
     },
     {
       "day": "2026-11-26",
@@ -901,7 +901,7 @@
       "verdict": "complete",
       "failure_code": "",
       "verify_attempts": 1,
-      "forward_return": null,
+      "forward_return": "0.019781297250620797747146276",
       "hit": null
     }
   ]
