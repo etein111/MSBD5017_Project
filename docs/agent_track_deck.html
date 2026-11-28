@@ -243,8 +243,8 @@
           <div class="findings">
             <div class="finding"><div class="h">The agent adapts</div><div class="p">The LLM used <b>4 different templates</b> in IS (carry 19 · mean-reversion 13 · trend 12 · volume 8) and 4 in OOS — not one fixed rule.</div></div>
             <div class="finding"><div class="h">Anchoring is free</div><div class="p">C reuses B on <b>104 / 104</b> signals: <b>V_complete = 100%</b>, zero change in outcome.</div></div>
-            <div class="finding warn"><div class="h">PIT does not narrow the gap</div><div class="p">A 12.5 pts vs B 11.4 pts, CIs overlap — H3 <b>not supported</b>.</div></div>
-            <div class="finding warn"><div class="h">The LLM underperforms the rule</div><div class="p">57.6% vs 73.3% IS. Reported as is.</div></div>
+            <div class="finding warn"><div class="h">Regime is where it breaks</div><div class="p">Volatile regime: IS 58.8% → OOS <b>41.7%</b> and negative return; quiet stays 66.7%. The gap lives in high-volatility OOS.</div></div>
+            <div class="finding warn"><div class="h">Effect size, not just a lower number</div><div class="p">vs the rule: IS Δ −15.8 pts (h = −0.33), OOS Δ −20.5 pts (h = −0.42). Reported with CIs.</div></div>
           </div>
         </div>
       </div>

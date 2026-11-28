@@ -76,6 +76,8 @@ What we commit to is **when the input existed**, not that the reasoning was soun
 
 - LLM 模板分布：IS carry 19 / mean-reversion 13 / trend 12 / volume 8；OOS trend 16 / carry 15 / mean-reversion 11 / volume 10。
 - θ 分布很散（0.002–1.72），不是默认值锚定。
+- regime 分层（市场 volume_z / |momentum|，非模型所选）：quiet 6 信号（IS/OOS 各 66.7%）、normal 25（53.8% / 50.0%）、volatile 41（58.8% / **41.7%**，OOS 收益转负）。
+- effect size vs 规则：IS Δ=−15.8 pts、Cohen's h=−0.33；OOS Δ=−20.5 pts、h=−0.42。
 - A 与 B 的 IS−OOS 差距：12.5 个百分点 vs 11.4 个百分点，CI 重叠 → H3 不支持。
 - 调参 6 轮：flow_pressure 1.5（66.7%，3 信号）→ volume_spike 1.8（42.9%）→ trend 0.01（33.3%）→ mean-rev 0.005（27.3%）→ liquidity_shock 0.1（33.3%）→ breakout 0.005（50%）；最优是第 1 轮，但样本极小（n=3），只作机制演示。
 - 全部为纸面收益、未计费用；不做显著性声明。
@@ -92,6 +94,6 @@ Seven strategy templates are fixed in code. The model only picks a template, a d
 
 One real run. The model saw 12-hour momentum of 2.5% and volume z-score of 1.65. It answered: trend-following, buy, 1% threshold. That becomes the plan momentum > 1%, and the executor produced a buy. The verifier passed all four levels — complete. About eight seconds.
 
-Across the full window, 104 signals per configuration. Three findings. First, the agent does adapt — it used four different templates in each window, not one fixed rule. Second, anchoring is free: config C reuses B on 104 of 104 signals, and every one is fully verifiable. Third, PIT does not narrow the in-sample / out-of-sample gap, and the LLM's hit rate is below the simple rule baseline. We report that as it is.
+Across the full window, 104 signals per configuration. Three findings. First, the agent does adapt — it used four different templates in each window, not one fixed rule. Second, anchoring is free: config C reuses B on 104 of 104 signals, and every one is fully verifiable. Third, the gap is concentrated: in volatile markets the LLM drops from 59% in-sample to 42% out-of-sample, while quiet markets stay stable. Against the rule baseline that is a real effect size — Cohen's h of 0.33 in-sample and 0.42 out-of-sample. We report it as measured.
 
 What we commit to is when the input existed, not that the reasoning was sound. And beyond the slides, we also shipped plan-to-code, a bot-facing CLI, and an agent loop that tried six templates on IS and froze the best one. One plan, one hash — over to verification.
