@@ -1,5 +1,11 @@
 # Trust model — what each level proves, and what it does not
 
+> **Every verdict in this system attests byte integrity and replayability. It is *not*
+> evidence of strategy quality, profitability, or freedom from p-hacking.** A signal can
+> be completely verifiable and still lose money; a strategy can be profitable and still
+> fail L1. The two questions are separate by design, and every report prints this line
+> before its verdict.
+
 > Gate 0 deliverable G6 (plan.md §E.3). One page, no hedging: every row states a
 > claim the system can support and the trust assumption it still needs. The report's
 > "what this will and will not show" section must be consistent with this file.

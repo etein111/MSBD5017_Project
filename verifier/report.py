@@ -39,6 +39,8 @@ _LEVELS = ("L0", "L1", "L2", "L3")
 def render_report(report: VerificationReport) -> str:
     """One signal, every check, in reading order."""
     lines = [
+        "NOTE: this verdict attests byte integrity and replayability only; it is not "
+        "evidence of strategy quality, profitability, or freedom from p-hacking.",
         f"signal {report.signal_id}",
         f"  chain            {report.chain_id}",
         f"  cutoff block     {report.commitment.data_cutoff_block}",

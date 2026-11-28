@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from decimal import Decimal
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def test_cli_plan_to_code(tmp_path) -> None:
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(plan.model_dump(mode="json")))
     out = subprocess.run(
-        [".venv/bin/python", "-m", "agent.cli", "plan-to-code", str(path)],
+        [sys.executable, "-m", "agent.cli", "plan-to-code", str(path)],
         capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1],
     )
     assert out.returncode == 0, out.stderr
@@ -71,7 +72,7 @@ def test_cli_execute_matches_the_executor(tmp_path) -> None:
     (tmp_path / "table.json").write_text(json.dumps(table.payload()))
     out = subprocess.run(
         [
-            ".venv/bin/python", "-m", "agent.cli", "execute",
+            sys.executable, "-m", "agent.cli", "execute",
             str(tmp_path / "plan.json"), str(tmp_path / "table.json"),
         ],
         capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1],

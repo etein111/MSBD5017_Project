@@ -4,9 +4,15 @@
       "baseline_hit_rate": 0.696969696969697,
       "baseline_mean_forward_return": "-0.003015071057852363149863405291",
       "baseline_signals": 104,
+      "cohens_h": 0.0,
       "comparison": "B vs C",
       "delta": 0.0,
+      "delta_ci95": [
+        0.0,
+        0.0
+      ],
       "expected_delta": 0.0,
+      "paired": true,
       "treatment_hit_rate": 0.696969696969697,
       "treatment_mean_forward_return": "-0.003015071057852363149863405291",
       "treatment_signals": 104,

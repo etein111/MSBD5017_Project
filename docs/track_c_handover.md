@@ -459,11 +459,12 @@ Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26
 2. `scripts/commit_live.py` 的 `DEFAULT_CAST` 指向 `.venv/foundry/bin/cast`；
    换机器时要么装 Foundry，要么传 `--cast`。
 
-### 11.8 还差什么（11-17 晚）
+### 11.8 还差什么（2026-11-28 更新）
 
 | # | 事项 | 谁 | 状态 |
 |---|---|---|---|
-| 1 | I2 全量回放（B/C 各 104，IS/OOS 分开） | 张沛 | 运行中；表格进 `eval/results/replay/` |
-| 2 | R4 填真数字、R1 改口径（A 未跑） | 张沛 | 等 I2 |
-| 3 | Etherscan 源码验证 | 张沛 | 缺 API key |
-| 4 | 首笔真实承诺冒烟 | 张歆洁 | 部署已就绪 |
+| 1 | I2 全量回放（B/C 各 104，IS/OOS 分开） | 张沛 | ✅ 11-17 完成：`eval/results/replay/`，C 的 `V_complete=1.000` |
+| 2 | R4 填真数字、R1 改口径（A 未跑） | 张沛 | ✅ 11-17 填 I2/E4；11-28 补 I3 实盘（34 信号、gas 中位 1,034,185、提前 entry 336–475 块） |
+| 3 | 首笔真实承诺冒烟 | 张歆洁 | ✅ 11-18 完成；I3 到 11-26 共 34 个，全部 `complete` |
+| 4 | Etherscan 源码验证 | 张沛 | ✅ 11-28 完成：标准 JSON 提交后两份合约均 verified（源码 11,121 字符，solc 0.8.26）；Sourcify `exact_match`、Blockscout `Pass - Verified`。见 `sepolia_deployment.md` *Source verification* |
+| 5 | C10 Dashboard / L2 从 envelope 重建指标表 / I6 | 张沛 | ⬜ 可砍的加分项，未做；报告已写 not attempted |

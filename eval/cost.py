@@ -19,7 +19,7 @@ from statistics import median
 from typing import Any
 
 from eval.records import SignalOutcome
-from eval.stats import hit_rate, mean_forward_return
+from eval.stats import effect_size, hit_rate, mean_forward_return
 
 __all__ = ["cost_summary", "quality_delta"]
 
@@ -71,7 +71,7 @@ def quality_delta(
     treat_rate = hit_rate(treat_hits)
     expected_zero = name == "B vs C"
 
-    return {
+    payload = {
         "comparison": name,
         "baseline_signals": len(baseline),
         "treatment_signals": len(treatment),
@@ -96,6 +96,36 @@ def quality_delta(
             )
         ),
     }
+    if base_hits and treat_hits:
+        # B and C are *paired*: C reuses B's artifacts, so the same (cutoff, asset)
+        # must give the same hit. An independent two-sample bootstrap would put a
+        # fake ±27-point interval around a structurally zero difference; the honest
+        # interval for a paired identity is [0, 0].
+        base_by_key = {
+            (r.cutoff_block, r.asset): r.hit for r in baseline if r.hit is not None
+        }
+        treat_by_key = {
+            (r.cutoff_block, r.asset): r.hit for r in treatment if r.hit is not None
+        }
+        paired = bool(base_by_key) and base_by_key == treat_by_key
+        payload["paired"] = paired
+        if paired:
+            payload["cohens_h"] = 0.0
+            payload["delta_ci95"] = [0.0, 0.0]
+        else:
+            size = effect_size(
+                treat_hits,
+                base_hits,
+                treatment_clusters=[r.day for r in treatment if r.hit is not None],
+                control_clusters=[r.day for r in baseline if r.hit is not None],
+            )
+            payload["cohens_h"] = size["cohens_h"]
+            payload["delta_ci95"] = size["delta_ci95"]
+    else:
+        payload["paired"] = False
+        payload["cohens_h"] = None
+        payload["delta_ci95"] = None
+    return payload
 
 
 def _mean(values: Sequence[int | float]) -> float | None:

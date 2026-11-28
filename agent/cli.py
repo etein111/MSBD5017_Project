@@ -7,6 +7,10 @@ This is the "make it usable by a DeFi bot" surface, kept deliberately small:
 
 ``execute`` runs the *same* pure executor the verifier replays, so a bot or a
 reviewer gets exactly the decision the pipeline commits — not a re-implementation.
+
+**Audit scope.** ``execute`` proves one thing: the committed plan deterministically
+produces the signal. It does **not** prove that the plan is sound, profitable, or
+free of p-hacking; those are evaluation questions, not integrity questions.
 """
 
 from __future__ import annotations
@@ -15,6 +19,13 @@ import argparse
 import json
 import sys
 from pathlib import Path
+
+AUDIT_SCOPE = (
+    "audit scope: execute() proves that the committed plan deterministically produces "
+    "the signal. It does not prove the plan is sound, profitable, or free of "
+    "p-hacking. Byte integrity and replayability are what the verifier attests; "
+    "strategy quality is measured separately in eval/."
+)
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -50,7 +61,7 @@ def cmd_execute(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=AUDIT_SCOPE)
     sub = parser.add_subparsers(dest="command", required=True)
     code = sub.add_parser("plan-to-code", help="render a plan as readable strategy code")
     code.add_argument("plan", type=Path)

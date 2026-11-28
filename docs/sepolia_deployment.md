@@ -3,10 +3,11 @@
 > **Status: deployed 2026-11-17 (UTC 09:45–09:46).** Both ledgers are on Sepolia
 > (chain id 11155111) and their parameters were read back from chain (see
 > *On-chain check* below). The first commitment went in on 2026-11-18, and the I3 live
-> run ended on 2026-11-26 with 34 commitments (trial 1–34). Source is **not yet
-> verified on Etherscan** (needs an API key; see *Still to do*). The report must not cite an
-> address that is not written here. Everything downstream (`--address`,
-> `--deploy-block`) depends on the two tables below.
+> run ended on 2026-11-26 with 34 commitments (trial 1–34). **Source verified on
+> Etherscan on 2026-11-28** (and `exact_match` on Sourcify; Blockscout verified) — see
+> *Source verification* below. The report must not cite an address that is not written
+> here. Everything downstream (`--address`, `--deploy-block`) depends on the two tables
+> below.
 
 ## What gets deployed, and why two of them
 
@@ -54,7 +55,7 @@ The script prints `SignalLedger <address>`, `minHorizon`, `maxHorizon`,
 | deploy tx | [`0x985e2c619dee841a445f27dd6af5db9593048c2981a7c8c1272eaae50bc2bddf`](https://sepolia.etherscan.io/tx/0x985e2c619dee841a445f27dd6af5db9593048c2981a7c8c1272eaae50bc2bddf) |
 | deployer | `0x8703Add845987738A745817f286a387105Bc1471` |
 | `minHorizon` / `maxHorizon` | 100 / 216000 |
-| Etherscan source verified | no (not yet) |
+| Etherscan source verified | ✅ [yes](https://sepolia.etherscan.io/address/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17#code) (2026-11-28); Sourcify `exact_match`; Blockscout `Pass - Verified` |
 | constructor args | `100, 216000, false` |
 
 ### Live ledger (`requireCommitBeforeEntry = true`)
@@ -66,7 +67,7 @@ The script prints `SignalLedger <address>`, `minHorizon`, `maxHorizon`,
 | deploy tx | [`0xfbec949203000f560d63d157ff70962b3627f4468ca6903dcd007c39353b68c0`](https://sepolia.etherscan.io/tx/0xfbec949203000f560d63d157ff70962b3627f4468ca6903dcd007c39353b68c0) |
 | deployer | `0x8703Add845987738A745817f286a387105Bc1471` |
 | `minHorizon` / `maxHorizon` | 100 / 216000 |
-| Etherscan source verified | no (not yet) |
+| Etherscan source verified | ✅ [yes](https://sepolia.etherscan.io/address/0x0302a0224F9347EBc88124453a80EB7898B3aC93#code) (2026-11-28); Sourcify `exact_match`; Blockscout `Pass - Verified` |
 | constructor args | `100, 216000, true` |
 
 ### How this deployment was run
@@ -109,13 +110,30 @@ machine or key: both addresses have 4,107 bytes of code, `minHorizon()=100`,
 above. The two-address split is therefore verified from the chain, not only from the
 deployment log.
 
+### Source verification (2026-11-28)
+
+The standard-json input was reconstructed from `contracts/src/SignalLedger.sol` with
+solc 0.8.26, optimizer 200, `viaIR`, `metadata.bytecodeHash = "ipfs"`, remapping
+`forge-std/=lib/forge-std/src/`. Its metadata hash matches the CBOR trailer of the
+deployed runtime code byte for byte, and the only runtime differences are the immutable
+slots that carry the constructor arguments.
+
+| venue | live ledger | replay ledger |
+|---|---|---|
+| Sourcify | [`exact_match`](https://repo.sourcify.dev/11155111/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17) | [`exact_match`](https://repo.sourcify.dev/11155111/0x0302a0224F9347EBc88124453a80EB7898B3aC93) |
+| Blockscout | [`Pass - Verified`](https://eth-sepolia.blockscout.com/address/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17#code) | [`Pass - Verified`](https://eth-sepolia.blockscout.com/address/0x0302a0224F9347EBc88124453a80EB7898B3aC93#code) |
+| Etherscan | ✅ verified 2026-11-28 | ✅ verified 2026-11-28 |
+
+`exact_match` means the source, settings and constructor arguments reconstruct the
+deployed bytecode exactly (metadata included). Etherscan returned the same result on
+2026-11-28: both addresses now report 11,121 characters of source, contract
+`SignalLedger`, compiler `v0.8.26+commit.8a97fa7a`.
+
 ### Still to do
 
-1. **Etherscan source verification** for both addresses (needs an Etherscan API key):
-   `forge verify-contract <address> src/SignalLedger.sol:SignalLedger --chain sepolia
-   --constructor-args $(cast abi-encode "constructor(uint64,uint64,bool)" 100 216000 <true|false>)`.
-   Without a key the source is not visible in a block explorer; this affects readability,
-   not the contract's behaviour or any verifier check.
+1. ~~Etherscan source verification~~ — done 2026-11-28 (API v2, `chainid=11155111`);
+   both addresses return 11,121 characters of source with compiler
+   `v0.8.26+commit.8a97fa7a`.
 2. ~~First commitment smoke test~~ — done 2026-11-18 (table below).
 
 ### First commitment (smoke test)

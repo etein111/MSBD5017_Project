@@ -30,7 +30,9 @@ from typing import Final
 __all__ = [
     "SQRT2",
     "bootstrap_mean_ci",
+    "cohens_h",
     "deflated_sharpe_ratio",
+    "effect_size",
     "expected_max_sharpe",
     "hit_rate",
     "mean_forward_return",
@@ -121,6 +123,76 @@ def mean_forward_return(returns: Iterable[Decimal]) -> Decimal:
     if not values:
         return Decimal(0)
     return sum(values, Decimal(0)) / Decimal(len(values))
+
+
+def cohens_h(treatment_rate: float, control_rate: float) -> float:
+    """Cohen's h for two proportions: ``2 asin(sqrt(p1)) - 2 asin(sqrt(p2))``.
+
+    The effect size the reviewers asked for. Unlike a raw percentage-point gap it
+    is on a stable scale, so a 10-point gap near 50% and near 95% are not reported
+    as if they were the same evidence. Sign follows ``treatment - control``.
+    """
+    if not (0.0 <= treatment_rate <= 1.0 and 0.0 <= control_rate <= 1.0):
+        raise ValueError("rates must be in [0, 1]")
+    return 2 * math.asin(math.sqrt(treatment_rate)) - 2 * math.asin(
+        math.sqrt(control_rate)
+    )
+
+
+def effect_size(
+    treatment_hits: Sequence[bool],
+    control_hits: Sequence[bool],
+    *,
+    treatment_clusters: Sequence[int] | None = None,
+    control_clusters: Sequence[int] | None = None,
+    n_resamples: int = 10_000,
+    seed: int = 0,
+) -> dict:
+    """Hit-rate difference with Cohen's h and a day-clustered interval.
+
+    ``treatment_clusters`` / ``control_clusters`` are the day labels; when both are
+    supplied the 95% interval comes from the same independently-resampled bootstrap
+    used for the IS−OOS gap. Without them the interval is ``None`` — an interval
+    that resampled signals would be too narrow, and printing one would be worse than
+    printing none.
+    """
+    if not treatment_hits or not control_hits:
+        raise ValueError("effect_size needs at least one directional call per arm")
+    treatment = hit_rate(treatment_hits)
+    control = hit_rate(control_hits)
+    interval: list[float] | None = None
+    if (
+        treatment_clusters is not None
+        and control_clusters is not None
+        and len(treatment_clusters) == len(treatment_hits)
+        and len(control_clusters) == len(control_hits)
+    ):
+        # Lazy import: eval.leakage imports this module, so a module-level import
+        # would be circular.
+        from eval.leakage import bootstrap_difference_ci
+
+        low, high = bootstrap_difference_ci(
+            [1.0 if hit else 0.0 for hit in treatment_hits],
+            list(treatment_clusters),
+            [1.0 if hit else 0.0 for hit in control_hits],
+            list(control_clusters),
+            n_resamples=n_resamples,
+            seed=seed,
+        )
+        interval = [low, high]
+    return {
+        "treatment_rate": treatment,
+        "control_rate": control,
+        "delta": treatment - control,
+        "cohens_h": cohens_h(treatment, control),
+        "delta_ci95": interval,
+        "n_treatment": len(treatment_hits),
+        "n_control": len(control_hits),
+        "note": (
+            "positive delta means the treatment hit rate is higher; intervals are "
+            "day-clustered when clusters are supplied"
+        ),
+    }
 
 
 def sharpe_ratio(returns: Sequence[float]) -> float:

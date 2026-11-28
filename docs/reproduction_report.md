@@ -75,10 +75,13 @@ matched, the executor reproduced every decision, and no signal failed a level.
 
 **It does not show.**
 
-* **That a real Sepolia commitment verifies.** The settlement half is replay-mode: the
-  commitments are not transactions on the deployed ledger, so this run cannot support
-  `commit ≤ entry`. The live ledger and submitter exist (`docs/sepolia_deployment.md`);
-  the first real commitment is I3's smoke test.
+* **That a real Sepolia commitment verifies.** The settlement half of this run is
+  replay-mode: the commitments are not transactions on the deployed ledger, so *this run*
+  cannot support `commit ≤ entry`. Real commitments do exist now: I3 put 34 on the live
+  ledger (2026-11-18 – 11-26), all verified `complete`, with 336–475 blocks of lead before
+  entry (`eval/results/live/`, `report/R3_trust_model.md` §3.4). Those were verified by the
+  operator's teammate, not in this clean-room run; their bundles are public, so a third
+  party can re-run `index` + `verify` to reproduce them.
 * **Full data coverage per signal.** 16 of 2,894 envelopes were re-fetched per signal
   (0.55%). L1 is probabilistic here and the report says `sampled: true`; the operator-side
   run in §3 covers all envelopes.
@@ -113,6 +116,6 @@ matched, the executor reproduced every decision, and no signal failed a level.
 | `V_complete` | 1.000 |
 | failure histogram | empty |
 | wall-clock time to run | 9.1 minutes |
-| what could not be checked, and why | real Sepolia settlement (no live commitment yet); full 2,894-envelope coverage at independent providers (sampling + provider method limits); a second machine |
+| what could not be checked, and why | a real Sepolia commitment *in this run* (the settlement half is replay-mode; the 34 live commitments were verified separately in I3); full 2,894-envelope coverage at independent providers (sampling + provider method limits); a second machine |
 
 **Signature:** Zhang Pei (张沛)  **Date:** 2026-11-17
