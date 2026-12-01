@@ -1,0 +1,16 @@
+{
+  "borrow_rates": 362,
+  "first_block": 18223165,
+  "last_block": 18259265,
+  "last_snapshot": {
+    "base_is_token0": false,
+    "block_number": 18259265,
+    "decimals0": 6,
+    "decimals1": 18,
+    "liquidity": 17333904297601125573,
+    "sqrt_price_x96": 1905815003261239435489268274305088
+  },
+  "liquidity_changes": 1341,
+  "snapshots": 362,
+  "swaps": 19121
+}

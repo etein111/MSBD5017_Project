@@ -1,0 +1,14 @@
+{
+  "asset": "WETH",
+  "config": "C",
+  "cutoff_block": 18259265,
+  "cutoff_block_hash": "0xdbf704c9bd8c139d3e60071cb60dcca17a138b40c5522975249911290fa00d3d",
+  "dataset_id": "weth-wbtc-is-v1-c18259265",
+  "dataset_root": "0xb7916933e6eea291af3657b1619aeb8c4c2d1fc08bf089b3bedc3c50d6fdd632",
+  "entry_block": 18259365,
+  "horizon_blocks": 7200,
+  "manifest_uri": "file:///scratch/mscbdtspod2026/cyeah/m5017/runs/i1-real/dataset#weth-wbtc-is-v1-c18259265:WETH",
+  "run_id": "llm-C-weth-wbtc-is-v1-c18259265-WETH",
+  "table_hash": "0xf7fc0d752bfacf7a95f7218a5486de27f7925b4538b1ddf2d659aad25c438228",
+  "window": "IS"
+}

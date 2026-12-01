@@ -1,0 +1,46 @@
+{
+  "choice": {
+    "direction": "BUY",
+    "reasoning_text": "Bullish as 12h price momentum is positive.",
+    "schema_version": "planner-choice/1.0",
+    "template_id": "trend_follow",
+    "theta": "0.01"
+  },
+  "plan": {
+    "asset": "WETH",
+    "created_at_block": {
+      "block_hash": "0xdbf704c9bd8c139d3e60071cb60dcca17a138b40c5522975249911290fa00d3d",
+      "block_number": 18259265,
+      "chain_id": 1
+    },
+    "features": [
+      {
+        "id": "f1",
+        "metric": "price_momentum",
+        "window_blocks": 3600
+      }
+    ],
+    "horizon_blocks": 7200,
+    "plan_id": "68a35b76-e260-44c2-af7b-cde6a619baad",
+    "reasoning_text": "Bullish as 12h price momentum is positive.",
+    "rule": {
+      "action": {
+        "direction": "BUY"
+      },
+      "combine": "all",
+      "conditions": [
+        {
+          "lhs": "f1",
+          "op": ">",
+          "rhs": "0.01"
+        }
+      ],
+      "type": "threshold"
+    },
+    "schema_version": "signal-plan/1.1",
+    "transforms": []
+  },
+  "plan_hash": "0x50addcaa77f687453dbee1bca2b7c8d4122727c704775610ba687ddc8407f734",
+  "prompt_version": "planner-prompt/1.1",
+  "source": "llm[C]"
+}

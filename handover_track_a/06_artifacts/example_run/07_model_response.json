@@ -1,0 +1,5 @@
+{
+  "content": "{\"template_id\": \"trend_follow\", \"direction\": \"BUY\", \"theta\": \"0.01\", \"reasoning_text\": \"Bullish as 12h price momentum is positive.\"}",
+  "latency_s": 7.854,
+  "model": "qwen2.5-7b-instruct"
+}

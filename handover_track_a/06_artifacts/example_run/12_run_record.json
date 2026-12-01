@@ -1,0 +1,21 @@
+{
+  "asset": "WETH",
+  "commit_timestamp": null,
+  "committed_at_block": null,
+  "config": "C",
+  "cutoff_block": 18259265,
+  "cutoff_timestamp": 1696206515,
+  "direction": "BUY",
+  "entry_block": 18259365,
+  "failure_code": "",
+  "forward_return": null,
+  "gas_used": null,
+  "horizon_blocks": 7200,
+  "run_id": "llm-C-weth-wbtc-is-v1-c18259265-WETH",
+  "schema_version": "run-record/1.0",
+  "signal_id": "0x87021dc04c80b1b87931bf3b8f8e59e79582b1d43c420effffa7575f5a48fb5d",
+  "status": "OK",
+  "trial_index": null,
+  "verdict": "",
+  "window": "IS"
+}

@@ -84,27 +84,23 @@ the fraction of signals surviving each level is the measurement.
    measure the verifier's detection rate against it. A verifier that has only ever been
    shown clean inputs has not been tested.
 5. **A cost decomposition.** Point-in-time enforcement, the output contract and
-   on-chain anchoring are measured separately where the design allows: B vs C
-   (anchoring alone, since C reuses B's artifacts) and B vs L (leakage alone). The
-   A-vs-B comparison that would isolate PIT enforcement from the output contract is
-   **not measured**: A needs one live model call per signal, and the GPU budget
-   covered a single end-to-end LLM signal. We therefore do not claim a
-   decomposition; we report the clean B-vs-C contrast and name A as untested. The
-   on-chain trial counter makes the `N` used for deflation auditable for committed
-   trials, where a self-reported `N` cannot be.
+   on-chain anchoring are measured where the design allows: B vs C (anchoring alone,
+   since C reuses B's artifacts byte-for-byte) and A vs B (PIT plus output contract,
+   measured at 104 signals each — still confounded, because A' was cut). The on-chain
+   trial counter makes the `N` used for deflation auditable for committed trials, where a
+   self-reported `N` cannot be.
 
 ## 1.4 What this report will and will not show
 
 It will show whether third-party verification of point-in-time inputs is achievable at
 course scale, and what the discipline costs in signal quality, gas and latency. It will
 **not** claim profitability, will not claim the agent's reasoning is sound, and — with
-roughly 100 signals for the anchored configurations — will not make significance claims.
-Two scope limits are stated once here and repeated wherever they matter: the 104-signal
-replay exercises the pipeline with a deterministic **rule plan**, not with 104 model
-calls (the LLM produced one complete signal end to end), and config A was not run at
-scale, so the A-vs-B decomposition is untested. Results are reported as effect sizes with
-day-clustered bootstrap intervals, and the in-sample minus out-of-sample gap is presented
-as a descriptive (in this replay, rule-selection) signature, never as causal evidence;
+roughly 100 signals per configuration — will not make significance claims. One scope limit
+is stated once here and repeated wherever it matters: A differs from B in both output
+contract and PIT at once, and the calibration arm A' was cut, so A-vs-B is a combined
+effect, not a decomposition. Results are reported as effect sizes with day-clustered
+bootstrap intervals, and the in-sample minus out-of-sample gap is presented as a
+descriptive signature, never as causal evidence;
 the causal evidence is the injected-leak experiment.
 
 ## 1.5 Section status
@@ -112,9 +108,9 @@ the causal evidence is the injected-leak experiment.
 | part | status |
 |---|---|
 | motivation, gap, research question | final |
-| contributions | final; the measured numbers (104 rule-plan signals, `V_complete = 1.000`, E4 detection 1.000 / false-positive 0.000) are in R4 |
+| contributions | final; the measured numbers (104 LLM signals per configuration, `V_complete = 1.000`, E4 detection 1.000 / false-positive 0.000) are in R4 |
 | trusted-boundary framing | final; consistent with `docs/trust_model.md` |
-| scope statement (§1.4) | final; the two limits — rule plans at scale and config A not run — are repeated in R4 §5.1–§5.3 and §5.6 |
+| scope statement (§1.4) | final; the A/A' limitation is repeated in R4 §5.1–§5.6 |
 
 ---
 

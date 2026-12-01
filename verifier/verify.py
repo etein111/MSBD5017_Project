@@ -82,6 +82,10 @@ def verify(
     cfg = config or VerifyConfig()
     chain_notes = cross_check_note(data, independent)
     notes: list[str] = [
+        # Direction 1 of the improvement plan: say what a verdict is, in every
+        # report, before anyone reads it as a quality score.
+        "this verdict attests byte integrity and replayability only; it is not "
+        "evidence of strategy quality, profitability, or freedom from p-hacking",
         f"providers: data={chain_notes['provider_a']}, "
         f"independent={chain_notes['provider_b']}, "
         f"independent={chain_notes['independent']}",

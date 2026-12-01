@@ -1,0 +1,18 @@
+{
+  "asset": "WETH",
+  "confidence": 0.015317469,
+  "cutoff_block": 18259265,
+  "detail": "",
+  "direction": "BUY",
+  "evidence": [
+    {
+      "feature": "f1",
+      "unit": "fraction",
+      "value": 0.025317469
+    }
+  ],
+  "executor_version": "executor/1.0",
+  "horizon_blocks": 7200,
+  "plan_hash": "0x50addcaa77f687453dbee1bca2b7c8d4122727c704775610ba687ddc8407f734",
+  "status": "OK"
+}

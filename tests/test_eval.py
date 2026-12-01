@@ -213,6 +213,11 @@ def test_b_vs_c_expects_a_zero_quality_delta() -> None:
     assert payload["expected_delta"] == 0.0
     assert payload["delta"] == pytest.approx(0.0)
     assert "pure anchoring" in payload["verdict"]
+    # C reuses B's artifacts: the pair is identical, so the honest interval is
+    # [0, 0], not a two-sample bootstrap around a structural zero.
+    assert payload["paired"] is True
+    assert payload["delta_ci95"] == [0.0, 0.0]
+    assert payload["cohens_h"] == 0.0
 
 
 # ----------------------------------------------------------------- replay
