@@ -1,10 +1,12 @@
 # Report drafts: R2 Related Work and R3 Trust Model and System Design
 
-> **Superseded 2026-11-18.** Merged into `report/R2_related_work.md` and `report/R3_trust_model.md`, with every source checked. Edit those files, not this one; this draft is kept for history.
+> **Superseded 2026-11-18.** The final sections are [R2 Related Work](../report/R2_related_work.md) and [R3 Trust Model](../report/R3_trust_model.md). The draft below records the questions and assumptions that were still open on 2026-11-15.
 
-Owner: 张歆洁 · first draft 2026-11-15 · status: **draft, not yet reviewed by the group**
+**Owner:** Xinjie Zhang
 
-How to use this file:
+**First draft:** 2026-11-15
+
+Original drafting notes
 
 - R2 follows the citation rules in `plan.md` Appendix A. Every claim about a paper is marked
   `[TODO: verify]` until someone has read the paper and checked it. Do not remove a marker

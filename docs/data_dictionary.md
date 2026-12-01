@@ -1,5 +1,7 @@
 # Track B data dictionary
 
+See the [Track B handoff](track_b_handoff.md) for the collection and replay workflow.
+
 ## Data sources
 
 All B1 envelopes use Ethereum mainnet. State calls and log ranges use explicit block

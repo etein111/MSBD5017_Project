@@ -1,354 +1,258 @@
-# Sepolia 部署交接说明（2026-11-17）
+# Sepolia deployment and I3 operations handoff
 
-> 给张沛、叶川。完整记录（命令、链上核对、复现方式）在
-> [`docs/sepolia_deployment.md`](sepolia_deployment.md)，本文只说**部署了什么、
-> 谁用哪个地址、接下来还缺什么**。
+This handoff covers deployment, the submitter, and the I3 paper-trading run. The [deployment record](sepolia_deployment.md) contains the full transaction tables and verification commands.
 
-## 1. 一句话
+## 1. Final status
 
-C3 的两份 `SignalLedger` 已经在 Sepolia 上部署，参数已从链上读回核对。真实链上
-提交器也已写好并测试（`verifier/submitter.py` + `scripts/commit_live.py`，见 §6）。
-I3 实盘**合约与提交这两环都不再阻塞**。11-17 写时还剩首笔冒烟承诺、源码验证、主网 RPC 与
-§7 的跨链区块号问题；现在只剩源码验证（缺 Etherscan key，见 §4）。**I3 实盘 11-18 ~ 11-26，
-共 34 个承诺，全部 `complete`**（§8）。
+Zhang Xinjie deployed both C3 `SignalLedger` instances on Sepolia on 2026-11-17 using the existing contract and deployment script. The deployment parameters were checked on chain, and the I3 submitter was implemented and tested. The first two commitments went through on 2026-11-18.
 
-由张歆洁代为部署（张沛的部署脚本与合约，未改动任何源码），目的是解开 I3 实盘的锁。
+I3 ran from **2026-11-18 to 2026-11-26** and produced **34 commitments, all `complete`**. After the last outcome window finalized on 2026-11-27, all 34 outcomes were available and **6 of 13 directional signals** were correct. See the [final results table](../eval/results/live/table.md). The shared deployment record on `origin/main` confirms that both contracts passed Etherscan source verification on 2026-11-28.
 
-## 2. 地址（引用时只用这里的值）
+## 2. Ledger addresses
 
-| 用途 | `requireCommitBeforeEntry` | 地址 | 部署区块 | 谁用 |
+| Purpose | `requireCommitBeforeEntry` | Address | Deployment block | Run |
 |---|---|---|---|---|
-| **live ledger** | `true` | [`0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`](https://sepolia.etherscan.io/address/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17) | `12153590` | I3 实盘（张歆洁） |
-| **replay ledger** | `false` | [`0x0302a0224F9347EBc88124453a80EB7898B3aC93`](https://sepolia.etherscan.io/address/0x0302a0224F9347EBc88124453a80EB7898B3aC93) | `12153592` | I2 回放（张沛） |
+| Live ledger | `true` | [`0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17`](https://sepolia.etherscan.io/address/0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17) | `12153590` | I3 live run (Zhang Xinjie) |
+| Replay ledger | `false` | [`0x0302a0224F9347EBc88124453a80EB7898B3aC93`](https://sepolia.etherscan.io/address/0x0302a0224F9347EBc88124453a80EB7898B3aC93) | `12153592` | I2 replay (Zhang Pei) |
 
-- 链：Sepolia，chain id `11155111`；构造参数 `minHorizon=100`、`maxHorizon=216000`。
-- 部署者：`0x8703Add845987738A745817f286a387105Bc1471`（一次性测试钱包）。
-- **两个地址不要混用**：回放信号去 live ledger 验会报 `COMMITTED_AFTER_ENTRY`。
-- `verifier.cli index` 的 `--deploy-block` 用上表的区块。脚本日志里打印的 `block`
-  是模拟时的区块（早 2 个块），不要用那个。
+- Network is Sepolia, chain ID `11155111`. Both ledgers were deployed with `minHorizon=100` and `maxHorizon=216000`.
+- The deployer was `0x8703Add845987738A745817f286a387105Bc1471`, a dedicated test wallet.
+- Match the address and ledger mode to the run. The submitter checks the mode before sending. Cross-chain timing is handled as described in §7.
+- For `verifier.cli index`, use the deployment blocks in the table. The block printed by the deployment script came from the simulation and is two blocks earlier.
 
-## 3. 已经做了的检查
+## 3. Deployment checks
 
-- 部署前：`forge test` 21/21 通过（含 invariant），两份都先 dry-run。
-- 部署后：两笔交易 receipt 都是 success；直接 `cast call` 读回
-  `minHorizon=100`、`maxHorizon=216000`，live 为 `true`、replay 为 `false`；
-  两份合约代码均为 4107 字节。
-- Foundry 的部署记录已提交到 `contracts/broadcast/Deploy.s.sol/11155111/`
-  （只有交易与回执，已确认不含私钥）。
+- Before deployment, `forge test` passed 21 of 21 tests, including invariants. Both deployments were dry-run.
+- After deployment, both transaction receipts reported success. A direct `cast call` read back both horizon parameters and the expected live or replay mode. Both addresses had 4,107 bytes of deployed code.
+- The Foundry records in [`contracts/broadcast/Deploy.s.sol/11155111/`](../contracts/broadcast/Deploy.s.sol/11155111/) contain transaction and receipt information. The deployment check confirmed they contain no private keys.
 
-## 4. 还没做的（按优先级）
+## 4. Resolution of the original handoff items
 
-| # | 事项 | 建议负责 | 说明 |
-|---|---|---|---|
-| 1 | ~~真实链上提交器~~ | — | ✅ 11-17 已完成，见 §6 |
-| 2 | ~~跨链区块号比较~~（§7） | — | ✅ 11-17 张沛已修：跨链时 L0 改比时间戳（`track_c_handover.md` §11.2）|
-| 2b | ~~首笔冒烟承诺~~ | — | ✅ 11-18 已完成，见 §8.1 |
-| 3 | Etherscan 源码验证 | 张沛 | 需要 Etherscan API key；命令已写在 `sepolia_deployment.md` 的 *Still to do*。不影响合约使用，只影响别人在浏览器上看源码 |
-| 4 | ~~实盘 RPC~~ | — | ✅ 抓数据用公共 dRPC（缓存续抓）；Alchemy key 存在 `~/.msbd5017/mainnet_rpc.env`，用于发送前查 head 与验证。见 §8.3 |
-
-## 5. 钱包与签名
-
-- 私钥只存在部署者本机仓库外的文件里，**不在仓库、不在任何文档**。
-- 剩余约 0.0495 Sepolia ETH，足够两周实盘的每日承诺（每笔约几十万 gas）。
-- 实盘谁签名需要定：如果仍用这个钱包，链上事件里的 `agent` 就是
-  `0x8703…1471`（这也解决了 `remaining_todo.md` §6 第 11 条"agent 地址是占位符"的问题）。
-  注意合约的 `trialIndex` 是**按 agent 地址**计数的，实盘全程应固定用同一个签名地址。
-
-## 6. 链上提交器（11-17 新增）
-
-| 文件 | 作用 |
+| Item | Resolution |
 |---|---|
-| `verifier/submitter.py` | `CastSubmitter`：实现 `LedgerSubmitter` 协议。用 `cast send --data <calldata>` 签名发送（calldata 就是 `ChainCommit.calldata()` 的字节），等回执，从 `SignalCommitted` 事件里读 `trialIndex` |
-| `scripts/commit_live.py` | 读 `runs/i3/<day>/signals.json`，逐条从 bundle 重建 11 个参数（`build_chain_commit`，与回放同一函数），发送，并把回执写回 `signals.json` 的 `commitment` 字段 |
-| `tests/test_submitter.py` | 11 条测试，含**在本地 anvil 上部署真实合约字节码并提交**、以及 `live_daily` 产物 → `commit_live` 的端到端 |
+| Sepolia submitter | Completed on 2026-11-17. See §6. |
+| Cross-chain block-number comparison | Zhang Pei updated L0 to use timestamps across chains on 2026-11-17. See §7 and [Track C handoff §11.2](track_c_handover.md). |
+| First on-chain smoke test | Completed on 2026-11-18. See §8.1. |
+| Public source verification | An Etherscan API key was the remaining dependency at the original handoff. The shared deployment record on `origin/main` reports that both addresses were verified on 2026-11-28. |
+| RPC setup for I3 | Public dRPC supplied data, with a cache for resuming fetches. Alchemy supplied the Ethereum mainnet head before submission and an independent data source for verification. See §8.3. |
 
-它会**拒绝**的情况：
-- 地址上的合约模式不对（live 提交器连到 replay ledger，或反过来）；
-- 主网 head 已经到了 entry block（减去 `--entry-margin`，默认 10）——见 §7；
-- 该 `signal_id` 链上已存在（重跑安全，不会重复提交）；
-- 交易 revert、回执里没有恰好一条本合约的 `SignalCommitted`、事件里的 signal_id 或 agent 不对。
+## 5. Wallet and signing
 
-私钥只传给 `cast`，报错信息里会被替换成 `<redacted>`（有测试）。
+- The deployer stored the private key in a local file outside the repository.
+- Approximately 0.0495 Sepolia ETH remained after deployment. The first two live receipts used 1,132,081 and 1,034,161 gas, respectively.
+- The on-chain `agent` for I3 was the signer below. The contract counts `trialIndex` separately for each agent address, so the run used the same signer throughout.
 
-每日用法：
+  `0x8703…1471`（这也解决了 `remaining_todo.md` §6 第 11 条"agent 地址是占位符"的问题）。
+
+## 6. Sepolia submitter
+
+| File | What it does |
+|---|---|
+| [`verifier/submitter.py`](../verifier/submitter.py) | `CastSubmitter` implements the `LedgerSubmitter` protocol. It uses `cast send --data <calldata>` to sign and submit the bytes produced by `ChainCommit.calldata()`, waits for the receipt, and reads `trialIndex` from the `SignalCommitted` event. |
+| [`scripts/commit_live.py`](../scripts/commit_live.py) | Reads `runs/i3/<day>/signals.json`, uses each bundle to reconstruct the 11 commitment arguments with the same `build_chain_commit` function used by the replay, then saves the commitment details under `commitment` in `signals.json`. |
+| [`tests/test_submitter.py`](../tests/test_submitter.py) | The initial implementation had 11 tests, including deployment of the actual contract bytecode to local Anvil and an end-to-end test from `live_daily` output to `commit_live`. Header retry coverage was added after day 9. |
+
+The submitter rejects a contract address in the wrong mode, a mainnet head that has reached `entry - entry_margin` (default margin of 10 blocks), or a `signal_id` already on chain. It also rejects a reverted transaction, a receipt that does not contain exactly one expected `SignalCommitted` event from the ledger, or an event with the wrong signal ID or agent. The key is passed only to `cast` and is replaced with `<redacted>` in errors.
+
+This was the minimal command sequence used at the 2026-11-17 handoff. The run later used the scripts and provider setup in §8.3. The URL placeholder is replaced by the published, commit-pinned manifest base.
 
 ```bash
-source ~/.msbd5017/sepolia_deployer.env          # PRIVATE_KEY, ETH_RPC_URL(主网)
-python -m scripts.live_daily --provider alchemy   # 生成 runs/i3/<day>/
-python -m scripts.commit_live runs/i3/<day> --manifest-uri-base https://<公开地址>
+source ~/.msbd5017/sepolia_deployer.env
+python -m scripts.live_daily --provider alchemy
+python -m scripts.commit_live "runs/i3/$DAY" --manifest-uri-base "$MANIFEST_BASE"
 ```
 
-`--dry-run` 只打印参数不发送。live_daily 默认 `--entry-delay 300`（约 1 小时），
-两条命令之间要在这个时间内跑完。
+`--dry-run` prints the arguments without sending. The default `live_daily --entry-delay` is 300 blocks (about one hour), so the deadline includes the time taken to fetch data and publish the bundle. On 2026-11-17 the read-only Sepolia check found both ledger modes and resolved the signing address to `0x8703…1471`. The first actual commitment followed on 2026-11-18.
 
-已对真实 Sepolia 做过只读检查：提交器能正确识别两份合约的模式，签名地址解析为
-`0x8703…1471`。**还没有发过任何真实承诺。**
+## 7. Cross-chain block numbers
 
-## 7. 需要张沛判断：跨链区块号比较
+I found the following issue while writing the submitter. The data and entry blocks are on Ethereum mainnet, which was near 26.43 million blocks at the time. The commitments are on Sepolia, which was near 12.15 million blocks. The original check compared the two chains' heights directly.
 
-写提交器时发现：数据在**主网**（现在约 2,643 万块），承诺在 **Sepolia**（约 1,215 万块），
-但下面几处把两条链的区块号直接比较：
-
-| 位置 | 比较 | 实盘时的结果 |
-|---|---|---|
-| 合约 `commitSignal` | `block.number(Sepolia) <= entryBlock(主网)` | **永远成立**，live 模式的 `COMMITTED_AFTER_ENTRY` 检查不起作用 |
-| 合约 `commitSignal` | `block.number(Sepolia) < horizonEndBlock(主网)` | 永远成立，同上 |
-| `verifier/levels.py` L0 `l0.finalized` | `committed_at_block(Sepolia) − cutoff(主网) >= finality_depth` | **结果为负，真实承诺会被判 `NOT_FINALIZED`** |
-| `verifier/levels.py` L0 `l0.commit_before_horizon` | `committed_at_block(Sepolia) < horizon_end(主网)` | 永远成立 |
-
-`l0.cutoff_before_commit` 用的是时间戳，这一条是对的。
-
-demo/回放里 commit 区块是按主网高度模拟的，所以测试都过；真实 Sepolia 承诺会在
-`l0.finalized` 失败。建议改成按**时间戳**比较（用主网 entry/horizon 区块的时间戳和 Sepolia
-承诺区块的时间戳），合约那两条在报告里注明"跨链时由链下验证器按时间戳检查"。
-提交器这边已经在发送前用主网 head 做了真正的 `commit ≤ entry` 检查，并把发送前的主网
-head 记在回执里（`mainnet_head_before_send`），供事后审计。
-
-## 8. I3 实盘运行（11-18 ~ 11-26，张歆洁）
-
-> 给张沛、叶川。本节说明实盘**怎么每天跑**、**11-19 起改了什么**，以及**对你们有没有影响**（没有）。
-
-### 8.1 首笔承诺（11-18）
-
-| 项 | 值 |
+| Original check | Consequence under I3 block heights |
 |---|---|
-| 运行目录 | `runs/i3/2026-11-18/`（本机，不进仓库） |
-| cutoff / entry / horizon_end（主网） | `26441100` / `26441952` / `26449152` |
-| 信号 | 2 个，WETH、WBTC 各一条 `trend_follow` BUY θ=0.01，**两条都是 HOLD**（12h 动量未超过 1%） |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles/<资产>-0-trend_follow/manifest.json` |
-| 承诺交易 | WETH [`0xb917a833…`](https://sepolia.etherscan.io/tx/0xb917a833c336c30667ef507930dcc339b98320d30c532fe956ab72d34525c0d0)（块 12161096，trial 1）；WBTC [`0xb3aabd90…`](https://sepolia.etherscan.io/tx/0xb3aabd90bf5f44668b9d0dba80b7b63e5e44839b874130ee762490340b1f7418)（块 12161098，trial 2） |
-| 发送前主网 head | `26441573`，距 entry 379 块（约 76 分钟） |
-| gas | 1,132,081 / 1,034,161；Sepolia gas 价约 21 wei，花费可忽略，钱包仍有 0.0495 ETH |
-| 端到端验证 | ✅ **两条都是 `complete`**（L0–L3 全过）。用公开 bundle 验证，L1 全量重取 2,896/2,896 envelope（Alchemy + dRPC，`independent=true`），每条约 37 分钟。这是第一笔真实跨链承诺走通 L0 的时间戳路径 |
+| `commitSignal` compared Sepolia `block.number` with the mainnet `entryBlock`. | The Sepolia height was lower regardless of when the transaction landed. The live-mode `COMMITTED_AFTER_ENTRY` check did not establish that the commitment preceded entry. |
+| `commitSignal` compared Sepolia `block.number` with the mainnet `horizonEndBlock`. | The Sepolia height was also lower than the mainnet horizon end. |
+| L0 `l0.finalized` subtracted the mainnet cutoff block from the Sepolia commitment block. | The negative result would cause `NOT_FINALIZED` for genuine commitments. |
+| L0 `l0.commit_before_horizon` checked the Sepolia commitment height against the mainnet horizon end. | The check passed regardless of elapsed time under those heights. |
 
-完整表格与复现命令见 `sepolia_deployment.md` 的 *First commitment*。
+`l0.cutoff_before_commit` already used timestamps. Demo and replay tests simulated commitments at mainnet heights, which masked the mismatch. As of the 2026-11-17 fix, cross-chain L0 uses timestamps and converts the relevant spans using an assumed 12 seconds per block. The submitter independently checks the mainnet head just before sending and records it as `mainnet_head_before_send` for later audit. That check establishes when the send was attempted relative to the entry block. The Sepolia receipt supplies the transaction inclusion timestamp.
 
-**顺带修了验证器 CLI 的一个 bug：** `verifier.cli verify --bundle` 原来按 `Path` 解析，`https://` 会被吞成 `https:/`，所以任何公开 URL 上的 bundle 都验不了（C7 用的是本地目录，没碰到）。`verifier/cli.py` 改为按字符串传入，`Bundle.open` 本来就支持 https；加了回归测试 `test_verify_keeps_an_https_bundle_url_intact`（不带修复时失败）。
+## 8. I3 live paper-trading run
 
-起始日比计划（11-16）晚两天：要等合约部署（11-17）和提交器写好。
+### 8.1 First commitments (2026-11-18)
 
-### 8.2 改动：`RULE_PLANS` 加一条 `trend_follow` SELL（11-19 起生效）
-
-- **改了什么**：`scripts/live_daily.py` 的 `RULE_PLANS` 从 1 条变成 2 条，新加
-  `{"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"}`。
-  和原来的 BUY 规则用同一模板、同一阈值，只是方向相反（12h 动量 < −1% 时 SELL）。
-- **为什么**：1 条规则 × 2 个资产 = 每天 2 个信号，11-18 到 11-29 共 12 天刚好 24 个，
-  漏一天就达不到 `plan.md` 的 ≥ 24 目标。改后每天 4 个，余量足够。
-- **为什么没用 B 线的 `rule_combo_v1`**：它是两条件组合（动量 + 成交量 z），
-  不是 planner 模板，无法直接变成 `SignalPlan`。
-- **从哪天生效**：11-19 的 run。11-18 的数据集已经按旧代码算了 `processing_code_hash`，
-  所以当天不改。报告里实盘信号按 `plan_hash` 区分两条规则即可。
-- **对其他人的影响**：**无**。`RULE_PLANS` 只被 `live_daily.py` 用；I2 回放
-  （`scripts/i1_replay_all.py`）有自己的 rule 源，已有的 104 个信号和 E1–E4 数字不变。
-  `tests/test_live_daily.py` 按 `资产数 × 规则数` 断言，不需要改。
-- **决定：11-24 不切到 LLM 生成计划**（11-18 定）。`plan.md` 原计划 11-24 起切换，但这需要每天跑一次模型，
-  目前没有安排，而且会在实盘最后几天加一个可能出错的环节。实盘全程用固定 rule plan，报告写明
-  「实盘全部是 rule-plan 信号，验证的是管线，不构成 LLM agent 的实盘证据」；LLM 端到端只有 I1 的 1 个信号。
-
-### 8.2a 第二天（11-19）：4 个承诺，全部 `complete`
-
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26447200` / `26447982` / `26455182` |
-| 信号 | 4 个：WETH BUY 规则 → **BUY**（12h 动量 +1.90%，实盘第一个非 HOLD），其余 3 个 HOLD（WETH SELL；WBTC 动量 +0.43%，BUY/SELL 都未触发） |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/c4bfc0f1aa086e3cf35634c9a74982442a3dee7a/live/2026-11-19/bundles/` |
-| 承诺交易 | Sepolia 块 12166773–12166776，trial 3–6，详见 `sepolia_deployment.md` 的 *I3 day 2* |
-| 发送前主网 head | `26447412`，距 entry 570 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，L1 全量 2,896/2,896，Alchemy + dRPC，每条约 48 分钟 |
+| Local run directory | `runs/i3/2026-11-18/` (outside the tracked repository) |
+| Mainnet cutoff / entry / horizon end | `26441100` / `26441952` / `26449152` |
+| Signals | One `trend_follow` BUY rule for each of WETH and WBTC, with θ = 0.01. Both were HOLD because 12-hour momentum did not exceed 1%. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/15a5d9ed125bfe6dbac22d93acb02503fe51c020/live/2026-11-18/bundles/<ASSET>-0-trend_follow/manifest.json` |
+| Commitment transactions | WETH [`0xb917a833…`](https://sepolia.etherscan.io/tx/0xb917a833c336c30667ef507930dcc339b98320d30c532fe956ab72d34525c0d0), Sepolia block 12161096, trial 1. WBTC [`0xb3aabd90…`](https://sepolia.etherscan.io/tx/0xb3aabd90bf5f44668b9d0dba80b7b63e5e44839b874130ee762490340b1f7418), Sepolia block 12161098, trial 2. |
+| Mainnet head before send | `26441573`, 379 blocks before entry, about 76 minutes |
+| Gas | 1,132,081 for WETH and 1,034,161 for WBTC. Sepolia gas cost about 21 wei per unit, and the wallet retained about 0.0495 Sepolia ETH. |
+| End-to-end verification | Both `complete` on L0–L3. L1 re-fetched 2,896 of 2,896 envelopes per signal from Alchemy and dRPC (`independent=true`). Each run took about 37 minutes and used the public bundle URL. This was the first on-chain check of the cross-chain L0 timestamp path. |
 
-累计实盘承诺 6 个（11-18 两个，11-19 四个）。
+The [deployment record](sepolia_deployment.md#first-commitment-smoke-test) has the full table and reproduction commands. The run started two days after the planned 2026-11-16 start because deployment and the submitter were required first.
 
-**验证时 `index` 的改动**：公共 Sepolia RPC（publicnode）已裁掉部署块 12153590 附近的旧日志，
-从部署块开始索引会报 `pruned history unavailable`。改为只索引当天承诺所在的块
-（从 `commit_live.out.json` 取 `block`），命令见 `sepolia_deployment.md`。
+I also fixed an HTTPS bundle issue in `verifier.cli verify --bundle`. Parsing the argument as a `Path` changed `https://` to `https:/`, preventing retrieval of public bundles. C7 used a local directory, so it did not encounter that path. The CLI now passes the URL as a string to `Bundle.open`. The regression test is `test_verify_keeps_an_https_bundle_url_intact`.
 
-### 8.2b 第三天（11-20）：4 个承诺，全部 `complete`
+### 8.2 Signal rules from 2026-11-19
 
-| 项 | 值 |
+- I added a SELL rule to `RULE_PLANS` in `scripts/live_daily.py` using `{"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"}`. It mirrors the original BUY rule and triggers when 12-hour momentum falls below −1%.
+- One rule across two assets would have yielded 24 signals over 2026-11-18 to 2026-11-29, meeting the `plan.md` target only if every day succeeded. Two rules produced four signals a day from day 2.
+- The Track B `rule_combo_v1` baseline combines momentum and volume z-score conditions and is not a planner template, so it could not be inserted directly as a `SignalPlan`.
+- The day 1 run kept the original code and `processing_code_hash`. The two rules are distinguishable by `plan_hash`. I2's historical replay used a different rule source in `scripts/i1_replay_all.py`, so its 104 signals and E1–E4 results were unaffected. The existing `tests/test_live_daily.py` assertions use the number of assets and rules.
+- On 2026-11-18, I decided to keep fixed rules through the end of I3, including from 2026-11-24, because daily model runs were not scheduled and would add another dependency near the end. The I1 end-to-end run had one LLM-produced signal at that point. The fixed-rule I3 results measure the pipeline in paper trading.
+
+### 8.2a Day 2 (2026-11-19)
+
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26453200` / `26454034` / `26461234` |
-| 信号 | 4 个：两条 SELL 规则都触发 → **WETH SELL**（12h 动量 −3.93%）、**WBTC SELL**（−3.46%），实盘第一批 SELL；两条 BUY 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/` |
-| 承诺交易 | Sepolia 块 12172784–12172787，trial 7–10，详见 `sepolia_deployment.md` 的 *I3 day 3* |
-| 发送前主网 head | `26453650`，距 entry 384 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19 |
+| Mainnet cutoff / entry / horizon end | `26447200` / `26447982` / `26455182` |
+| Signals | WETH BUY triggered at +1.90% 12-hour momentum, the first non-HOLD. WETH SELL and both WBTC rules were HOLD. WBTC momentum was +0.43%. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/c4bfc0f1aa086e3cf35634c9a74982442a3dee7a/live/2026-11-19/bundles/` |
+| Commitments | Sepolia blocks 12166773–12166776, trials 3–6 |
+| Mainnet head before send | `26447412`, 570 blocks before entry |
+| Verification | All four `complete` from public bundles, with full L1 re-fetch of 2,896 of 2,896 using Alchemy and dRPC. About 48 minutes per signal. |
 
-累计实盘承诺 10 个（trial 1–10）：BUY 1、SELL 2、HOLD 7。
+This brought the cumulative total to six commitments. The public Sepolia RPC (publicnode) had pruned logs near deployment block `12153590`, so indexing from deployment failed with `pruned history unavailable`. I switched to indexing only the day's commitment blocks using `block` in `commit_live.out.json`. The [deployment record](sepolia_deployment.md) includes the command.
 
-### 8.2c 第四天（11-21）：4 个承诺，全部 `complete`
+### 8.2b Day 3 (2026-11-20)
 
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26461000` / `26461799` / `26468999` |
-| 信号 | 4 个：两条 SELL 规则再次触发 → **WETH SELL**（12h 动量 −6.02%）、**WBTC SELL**（−5.86%）；两条 BUY 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/3ae42100551ce0312a04e4a037ac8a4582ac87ab/live/2026-11-21/bundles/` |
-| 承诺交易 | Sepolia 块 12179813–12179818，trial 11–14，详见 `sepolia_deployment.md` 的 *I3 day 4* |
-| 发送前主网 head | `26461319`，距 entry 480 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19 |
+| Mainnet cutoff / entry / horizon end | `26453200` / `26454034` / `26461234` |
+| Signals | WETH SELL at −3.93% 12-hour momentum and WBTC SELL at −3.46%, the first two live SELLs. Both BUY rules were HOLD. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/0f278c4c17daf8416112d432e84125f345d04fd2/live/2026-11-20/bundles/` |
+| Commitments | Sepolia blocks 12172784–12172787, trials 7–10 |
+| Mainnet head before send | `26453650`, 384 blocks before entry |
+| Verification | All four `complete` with the same settings as day 2. |
 
-累计实盘承诺 14 个（trial 1–14）：BUY 1、SELL 4、HOLD 9。
+Cumulative total was 10 commitments (1 BUY, 2 SELL and 7 HOLD).
 
-**验证要一条一条跑。** 这天先并行跑了两条，1 小时 44 分后都以 `DATA_UNAVAILABLE` 失败：
-39 个 envelope 请求拿到 `503`（多数是 dRPC，少数 Alchemy），是 provider 限流，不是数据不一致。
-改成串行后每条一次通过（37–64 分钟）。
+### 8.2c Day 4 (2026-11-21)
 
-### 8.2d 第五天（11-22）：4 个承诺，全部 `complete`
-
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26467900` / `26468711` / `26475911` |
-| 信号 | 4 个：两条 SELL 规则连续第三天触发 → **WETH SELL**（12h 动量 −1.74%）、**WBTC SELL**（−1.67%）；两条 BUY 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/2e2cf0d464894097615e803bb2c6db5f99d78b39/live/2026-11-22/bundles/` |
-| 承诺交易 | Sepolia 块 12186545–12186548，trial 15–18，详见 `sepolia_deployment.md` 的 *I3 day 5* |
-| 发送前主网 head | `26468371`，距 entry 340 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19，串行跑（37–45 分钟），没有 `503` |
+| Mainnet cutoff / entry / horizon end | `26461000` / `26461799` / `26468999` |
+| Signals | WETH SELL at −6.02% 12-hour momentum and WBTC SELL at −5.86%. Both BUY rules were HOLD. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/3ae42100551ce0312a04e4a037ac8a4582ac87ab/live/2026-11-21/bundles/` |
+| Commitments | Sepolia blocks 12179813–12179818, trials 11–14 |
+| Mainnet head before send | `26461319`, 480 blocks before entry |
+| Verification | All four `complete` with the same settings as day 2. |
 
-累计实盘承诺 18 个（trial 1–18）：BUY 1、SELL 6、HOLD 11。
+Cumulative total was 14 commitments (1 BUY, 4 SELL and 9 HOLD). Two concurrent verification runs failed after 1 hour 44 minutes with `DATA_UNAVAILABLE`. In total, 39 envelope requests returned `503`, mostly from dRPC and some from Alchemy. These responses indicated a provider availability problem. All four signals passed on the first sequential run, taking 37–64 minutes each. Run verification one signal at a time.
 
-WBTC BUY 前 3 次都在读 manifest 时报 `MISSING_MANIFEST`，第 4 次才通过。原因和 11-20 一样：
-连接 raw.githubusercontent.com 时 SSL 断开（`record layer failure`）；远程 manifest 与本地
-文件 SHA-256 一致，不是数据问题。失败日志保留为 `verify/WBTC-0-trend_follow.try{1,2,3}.log`。
+### 8.2d Day 5 (2026-11-22)
 
-### 8.2e 第六天（11-23）：4 个承诺，全部 `complete`
-
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26475300` / `26476043` / `26483243` |
-| 信号 | 4 个，**全部 HOLD**：WETH 12h 动量 +0.77%、WBTC +0.89%，BUY/SELL 规则都未超过 1%。实盘第一天没有方向信号 |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/32c755efc4c5302f08a558efdfa93c3723e9c874/live/2026-11-23/bundles/` |
-| 承诺交易 | Sepolia 块 12193448–12193451，trial 19–22，详见 `sepolia_deployment.md` 的 *I3 day 6* |
-| 发送前主网 head | `26475524`，距 entry 519 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，设置同 11-19，串行跑（33–35 分钟），每条第一次就通过，没有 `503` 也没有 `MISSING_MANIFEST` |
+| Mainnet cutoff / entry / horizon end | `26467900` / `26468711` / `26475911` |
+| Signals | WETH SELL at −1.74% 12-hour momentum and WBTC SELL at −1.67%. Both BUY rules were HOLD. This was the third consecutive day both SELL rules triggered. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/2e2cf0d464894097615e803bb2c6db5f99d78b39/live/2026-11-22/bundles/` |
+| Commitments | Sepolia blocks 12186545–12186548, trials 15–18 |
+| Mainnet head before send | `26468371`, 340 blocks before entry |
+| Verification | All four `complete` with the same settings as day 2. Sequential runs took 37–45 minutes, with no `503`. |
 
-累计实盘承诺 22 个（trial 1–22）：BUY 1、SELL 6、HOLD 15。11-22 的两个 SELL 已到期，都没命中
-（WETH +4.50%、WBTC +4.65%），已到期的方向信号命中 2/7（`eval/results/live/table.md`）。
+Cumulative total was 18 commitments (1 BUY, 6 SELL and 11 HOLD). WBTC BUY failed with `MISSING_MANIFEST` on its first three attempts and passed on the fourth. As on 2026-11-20, the TLS connection to `raw.githubusercontent.com` broke with `record layer failure`. The remote and local manifest SHA-256 values matched. Failed logs were retained as `verify/WBTC-0-trend_follow.try{1,2,3}.log`.
 
-### 8.2f 第七天（11-24）：4 个承诺，全部 `complete`（bundle 从固定 SHA 的本地检出读取）
+### 8.2e Day 6 (2026-11-23)
 
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26482400` / `26483151` / `26490351` |
-| 信号 | 4 个：两条 SELL 规则再次触发 → **WETH SELL**（12h 动量 −4.95%）、**WBTC SELL**（−4.74%）；两条 BUY 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/fc65393614dab96ae5d9b9d6a51b10cc2e2cc89e/live/2026-11-24/bundles/` |
-| 承诺交易 | Sepolia 块 12200416–12200419，trial 23–26，详见 `sepolia_deployment.md` 的 *I3 day 7* |
-| 发送前主网 head | `26482750`，距 entry 401 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，但 bundle 从固定 SHA 的本地检出读取，不是从公开 URL 下载（见下） |
+| Mainnet cutoff / entry / horizon end | `26475300` / `26476043` / `26483243` |
+| Signals | All four were HOLD, the first day without a directional signal. WETH momentum was +0.77% and WBTC was +0.89%, below the 1% trigger. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/32c755efc4c5302f08a558efdfa93c3723e9c874/live/2026-11-23/bundles/` |
+| Commitments | Sepolia blocks 12193448–12193451, trials 19–22 |
+| Mainnet head before send | `26475524`, 519 blocks before entry |
+| Verification | All four `complete` on the first attempt with the same settings as day 2. Sequential runs took 33–35 minutes, with neither `503` nor `MISSING_MANIFEST`. |
 
-累计实盘承诺 26 个（trial 1–26）：BUY 1、SELL 8、HOLD 17，**已超过 ≥ 24 的目标**。11-23 的 4 个
-HOLD 已到期（WETH −1.33%、WBTC −1.64%），已到期的方向信号仍是 2/7。
+Cumulative total was 22 commitments (1 BUY, 6 SELL and 15 HOLD). Both SELL signals from 2026-11-22 had reached the end of their prediction windows and missed (WETH +4.50%, WBTC +4.65%). The interim directional hit count was 2 of 7.
 
-**公开 URL 验证三条都失败了。** 前三条照常从公开 bundle 串行验证，都在 52–59 分钟后以
-`MISSING_MANIFEST` 失败：raw.githubusercontent.com 对 2,896 个 envelope 文件中的 5 个（WETH BUY）、
-66 个（WETH SELL）、52 个（WBTC BUY）返回 `HTTP 503`。L0 都通过了。这些文件并不缺：事后单独
-下载都是 `200`，和本地逐字节一致。流量走的是本机代理（Shadowrocket，TUN 模式，美国共享 VPS
-出口）；通过同一代理抽查 300 个文件全部 `200`，要连续抓约 50 分钟才会出现。WBTC SELL 那次在
-代理重载时被打断，没有报告。失败日志保留为 `verify/*.try1.log`。
+### 8.2f Day 7 (2026-11-24)
 
-**改为从固定 SHA 的本地检出验证。** 在 `msbd5017-data` 用 `git worktree` 检出 `fc653936…`
-（`publish/verify-2026-11-24`），`--bundle` 传本地路径。这份检出就是 GitHub 提供的内容：
-`live/2026-11-24/bundles` 的 git tree hash 是 `393b62ca…`，与 GitHub contents API 在该 SHA 下返回的
-一致，且与 `runs/i3/2026-11-24/bundles` 逐文件相同。其余设置不变：L0 查 Sepolia，L1 从 Alchemy +
-dRPC 全量重抓 2,896/2,896，`independent=true`。4 条各一次通过（19、18、18、18 分钟，11-23 走 URL
-要 33–35 分钟，差的就是 GitHub 下载）。所以今天证明的是"承诺的 SHA 下的 bundle 与链上一致"；
-"第三方能从公开 URL 下到它"由前 6 天证明，今天没有。
-
-### 8.2g 第八天（11-25）：4 个承诺，全部 `complete`（回到公开 URL 验证）
-
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26489400` / `26490177` / `26497377` |
-| 信号 | 4 个：两条 SELL 规则连续第二天触发 → **WETH SELL**（12h 动量 −1.99%）、**WBTC SELL**（−1.92%）；两条 BUY 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/` |
-| 承诺交易 | Sepolia 块 12207086–12207089，trial 27–30，详见 `sepolia_deployment.md` 的 *I3 day 8* |
-| 发送前主网 head | `26489665`，距 entry 512 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，设置同 11-19，串行跑（37–40 分钟） |
+| Mainnet cutoff / entry / horizon end | `26482400` / `26483151` / `26490351` |
+| Signals | WETH SELL at −4.95% 12-hour momentum and WBTC SELL at −4.74%. Both BUY rules were HOLD. |
+| Public bundle location | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/fc65393614dab96ae5d9b9d6a51b10cc2e2cc89e/live/2026-11-24/bundles/` |
+| Commitments | Sepolia blocks 12200416–12200419, trials 23–26 |
+| Mainnet head before send | `26482750`, 401 blocks before entry |
+| Verification | All four `complete` using a local checkout pinned to the published commit SHA. |
 
-累计实盘承诺 30 个（trial 1–30）：BUY 1、SELL 10、HOLD 19。11-24 的两个 SELL 已到期，**都命中**
-（WETH −2.44%、WBTC −2.46%），已到期的方向信号命中 4/9。
+Cumulative total was 26 commitments (1 BUY, 8 SELL and 17 HOLD), exceeding the target of at least 24. The four HOLDs from 2026-11-23 matured (WETH −1.33%, WBTC −1.64%). The interim directional hit count remained 2 of 7.
 
-**WBTC 两条第一次都在 1 秒内以 `MISSING_MANIFEST` 失败**：从 raw.githubusercontent.com 下载
-`manifest.json` 失败，L0 都没走到。随后手动下载两个 manifest 都是 `200`，SHA-256 与本地一致；
-用同一 URL 重跑都一次通过。失败日志保留为 `verify/WBTC-*.try1.log`。和 11-24 不同，今天 4 条的
-bundle 都是从公开 URL 读的。
+The first three sequential runs from public URLs failed with `MISSING_MANIFEST` after 52–59 minutes. GitHub returned `HTTP 503` for 5 envelopes for WETH BUY, 66 for WETH SELL, and 52 for WBTC BUY, each out of 2,896. L0 passed in all three cases. Individual downloads later returned `200` and matched the local bytes. A 300-file spot check through the same Shadowrocket TUN proxy using a shared US VPS exit also returned `200` on all requests, while the sustained downloads had failed after roughly 50 minutes. The WBTC SELL attempt stopped when the proxy reloaded and left no report. Failed logs were retained as `verify/*.try1.log`.
 
-另外，第一次启动验证时脚本里 `--rpc-data-a` 拿到的是空值，4 条都在参数检查就退出（`missing a
-chain source`），没有读任何数据；这不算验证尝试，日志已删，改用绝对路径并在启动前检查
-`ETH_RPC_URL` 非空后重跑。
+To finish the checks, I opened a `git worktree` pinned to commit `fc653936…` of `msbd5017-data` at `publish/verify-2026-11-24` and passed the local path to `--bundle`. The tree hash for `live/2026-11-24/bundles` was `393b62ca…`, matching the GitHub contents API at that commit. Its files also matched `runs/i3/2026-11-24/bundles`. L0 still checked Sepolia, and L1 re-fetched 2,896 of 2,896 envelopes using Alchemy and dRPC with `independent=true`. All four passed on the first local run, in 19, 18, 18 and 18 minutes. The preceding day took 33–35 minutes per run from public URLs. The day 7 results establish that files at the committed SHA matched the on-chain commitment. Earlier runs independently demonstrated retrieval from public URLs.
 
-### 8.2h 第九天（11-26）：4 个承诺，全部 `complete`（提交器中途崩溃一次，WBTC BUY 第 4 次验证才通过）
+### 8.2g Day 8 (2026-11-25)
 
-| 项 | 值 |
+| Item | Evidence |
 |---|---|
-| cutoff / entry / horizon_end（主网） | `26497300` / `26498053` / `26505253` |
-| 信号 | 4 个：两条 BUY 规则自 11-18 后第一次触发 → **WETH BUY**（12h 动量 +2.32%）、**WBTC BUY**（+3.01%）；两条 SELL 规则 HOLD |
-| 公开 bundle | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/6463cd40fb0a4260e671d3f0bc0a1d8d50dd5144/live/2026-11-26/bundles/` |
-| 承诺交易 | Sepolia 块 12214739–12214740、12214764–12214765，trial 31–34，详见 `sepolia_deployment.md` 的 *I3 day 9* |
-| 发送前主网 head | `26497560`，距 entry 493 块 |
-| 端到端验证 | ✅ **4 条都是 `complete`**，公开 bundle，设置同 11-19，串行跑；WETH 两条与 WBTC SELL 一次通过（40、42、40 分钟），WBTC BUY 第 4 次通过（38 分钟） |
+| Mainnet cutoff / entry / horizon end | `26489400` / `26490177` / `26497377` |
+| Signals | WETH SELL at −1.99% 12-hour momentum and WBTC SELL at −1.92%. Both BUY rules were HOLD. This was the second consecutive day both SELL rules triggered. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/bb4eecfe83b9755b29d3c74c4443c7314c670791/live/2026-11-25/bundles/` |
+| Commitments | Sepolia blocks 12207086–12207089, trials 27–30 |
+| Mainnet head before send | `26489665`, 512 blocks before entry |
+| Verification | All four `complete` from public URLs with the same settings as day 2. Sequential runs took 37–40 minutes. |
 
-累计实盘承诺 34 个（trial 1–34）：BUY 3、SELL 10、HOLD 21。11-25 的两个 SELL 到期都**没命中**
-（WETH +2.54%、WBTC +3.05%），已到期的方向信号命中 4/11。新到期的 4 个价格用 dRPC 取、
-Alchemy 逐个核对一致。
+Cumulative total was 30 commitments (1 BUY, 10 SELL and 19 HOLD). Both SELL signals from 2026-11-24 matured and hit (WETH −2.44%, WBTC −2.46%). The interim directional hit count was 4 of 9.
 
-**第一次 `--send` 发完两笔后崩溃。** `cast send` 拿到了 WETH SELL 的 receipt（块 `12214740`），
-但提交器随后向 publicnode 查这个块的 header 时拿到 `null`，抛出 `DataUnavailable`，记录没写盘。
-链上查：WETH BUY（trial 31）已落盘；WETH SELL（trial 32）已上链（`isSignalIdUsed` = true）但没有
-本地记录，WBTC 两条未发。WETH SELL 的记录从链上重建：receipt `status=1`，恰好一条
-`SignalCommitted`，signal id 与 agent 一致，交易 input 与 `commit_live` 为该信号构造的 calldata
-逐字节相同。它的 `mainnet_head_before_send` 当时没记下，重建时填 `26497563`（Sepolia 出块时间戳
-之前最后一个主网块），是上界，所以 490 块的提前量是下界。崩溃前的 `signals.json` 留作
-`signals.partial-crash.json`。**已修：** `CastSubmitter` 读 header 改为重试（10 次 × 3 s）。
-第二次 `--send` 跳过两条 WETH、只发两条 WBTC；`commit_live.out.json` 合并了两次发送，第二次的
-原始输出是 `commit_live.out.send2.json`。
+Both WBTC signals initially failed with `MISSING_MANIFEST` within one second because `manifest.json` did not download from `raw.githubusercontent.com`. Neither attempt reached L0. Manual downloads returned `200` and the hashes matched the local manifests. Both then passed on the first retry using the same public URLs. Failed logs were retained as `verify/WBTC-*.try1.log`.
 
-**WBTC BUY 三次验证失败，都不是不一致：** ① 全量重抓完成后 dRPC 对一个 `eth_call` 回 `408`
-→ `DATA_UNAVAILABLE`（45 分钟）；② raw.githubusercontent.com 有 1,546 个 envelope 文件没下到、
-Alchemy 38 次 `503` → `MISSING_MANIFEST`（90 分钟）；③ 2,516 个文件没下到、数据源
-`Connection refused` → `MISSING_MANIFEST`（3 小时 8 分），像是本机网络/代理断了，而不是哪一家
-服务。报告里点名缺失的文件事后都能下载，SHA-256 与本地一致。确认 Alchemy、dRPC、publicnode、
-GitHub raw 都正常响应后，第 4 次仍从同一公开 URL 跑，**通过**（38 分钟）。失败日志保留为
-`verify/WBTC-0-trend_follow.try{1,2,3}.log`。
+An earlier startup passed an empty value to `--rpc-data-a` and all four commands exited during argument validation (`missing a chain source`). Those exits are excluded from the verification attempts and the startup logs were deleted. The commands were restarted with absolute paths and a check that `ETH_RPC_URL` was set.
 
-### 8.3 每日流程
+### 8.2h Day 9 (2026-11-26)
 
-**实盘 11-26 结束（11-26 晚决定）。** 原计划跑到 11-28（11-18 ~ 11-28 共 11 天、42 个信号）；
-实际 11-18 ~ 11-26 共 9 天、34 个信号（2 + 8 × 4），已超过 ≥ 24 的验收线，再跑两天只多 8 个
-同规则同资产的信号，不改变结论。最后一批 horizon 结束于主网块 `26505253`，11-27 finalized 后跑第 4 步的
-`live_summary --fetch-prices` 生成了最终表：34 个全部到期，方向性 13 个中 6 个命中（11-26 的两个
-BUY 均命中），4 个新价格经 Alchemy 核对一致。以下流程保留作复现参考。
+| Item | Evidence |
+|---|---|
+| Mainnet cutoff / entry / horizon end | `26497300` / `26498053` / `26505253` |
+| Signals | Both BUY rules triggered. WETH 12-hour momentum was +2.32% and WBTC was +3.01%. Both SELL rules were HOLD. |
+| Public bundles | `https://raw.githubusercontent.com/arianaxinjie/msbd5017-data/6463cd40fb0a4260e671d3f0bc0a1d8d50dd5144/live/2026-11-26/bundles/` |
+| Commitments | Sepolia blocks 12214739–12214740 and 12214764–12214765, trials 31–34 |
+| Mainnet head before send | `26497560`, 493 blocks before entry |
+| Verification | All four `complete` from public URLs with the same settings as day 2. Sequential runs for both WETH signals and WBTC SELL passed on the first attempt (40, 42 and 40 minutes). WBTC BUY passed on attempt 4 (38 minutes). |
 
-两个包装脚本在 `scripts/` 里：`i3_publish_day.sh`（推公开仓库）和 `i3_send.sh`（签名发送）。
+Cumulative total was 34 commitments (3 BUY, 10 SELL and 21 HOLD). The SELL signals from 2026-11-25 matured and missed (WETH +2.54%, WBTC +3.05%). The interim directional hit count was 4 of 11. I fetched the four newly matured prices from dRPC and checked each against Alchemy.
+
+**Submission failure and recovery.** The first `--send` invocation stopped after two transactions. `cast send` returned a receipt for WETH SELL (block `12214740`), but publicnode returned `null` for its header. The submitter raised `DataUnavailable` before writing the record. WETH BUY (trial 31) had been saved locally. WETH SELL (trial 32) was on chain (`isSignalIdUsed` was true), and the WBTC pair had not been sent.
+
+I reconstructed WETH SELL from its successful receipt (`status=1`) and its single `SignalCommitted` event. The signal ID and agent matched, and the transaction input matched the calldata built by `commit_live` byte for byte. The send-time mainnet head had not been recorded. For the recovered record I used `26497563`, the last mainnet block before the Sepolia block timestamp. This is an upper bound on the head at send time, so the 490-block lead is a lower bound. The pre-recovery summary remains in `signals.partial-crash.json`. I added header retrieval retries with a budget of 10 attempts and a three-second delay. The second `--send` skipped both WETH signals and sent the WBTC pair. `commit_live.out.json` combines the two invocations, and `commit_live.out.send2.json` retains the second invocation's output.
+
+**WBTC BUY verification.** Three availability failures preceded the successful run:
+
+1. A dRPC `eth_call` returned `408` during the full re-fetch, yielding `DATA_UNAVAILABLE` after 45 minutes.
+2. GitHub failed to deliver 1,546 envelope files and Alchemy returned `503` on 38 requests, yielding `MISSING_MANIFEST` after 90 minutes.
+3. The run missed 2,516 files and a data source returned `Connection refused`, yielding `MISSING_MANIFEST` after 3 hours 8 minutes. The local network or proxy appeared to have dropped.
+
+Files cited as missing later downloaded successfully and their SHA-256 values matched the local copies. Once Alchemy, dRPC, publicnode, and GitHub raw responded normally, the fourth attempt passed in 38 minutes from the same public URL. Failed logs were retained as `verify/WBTC-0-trend_follow.try{1,2,3}.log`.
+
+### 8.3 Daily runbook
+
+I ended I3 on 2026-11-26 after 9 days and 34 commitments (2 + 8 × 4), above the acceptance target of 24. The planned batches for 2026-11-27 and 2026-11-28 would have raised the total to 42 with eight more signals using the same rules and assets. The final horizon ended at mainnet block `26505253`. After it finalized on 2026-11-27, I ran `live_summary --fetch-prices` to finish the [results table](../eval/results/live/table.md). All 34 signals had matured and 6 of 13 directional signals hit, including both BUYs from 2026-11-26. Alchemy confirmed the four additional prices.
+
+This was the daily workflow. The publish step updates the public data repository, and the explicit `--send` step sends testnet transactions. These are historical operator commands for rerunning a new paper-trading batch.
 
 ```bash
-# 1. 抓数据、出信号（有缓存时只补增量；首日从零抓 2,896 次请求用了约 2 小时）
+# 1. Fetch data and generate signals. Repeat runs reuse the cached responses.
 ETH_RPC_URL=https://eth.drpc.org .venv/bin/python -m scripts.live_daily \
     --provider drpc --entry-delay 600
-# 2. 发布 bundle 到公开仓库，得到按 commit SHA 固定的地址
-zsh scripts/i3_publish_day.sh <day>
-# 3. 签名发送（先 dry-run）
-zsh scripts/i3_send.sh <day> <base>           # dry run
-zsh scripts/i3_send.sh <day> <base> --send
-# 4. 逐条验证（串行）后，更新实盘汇总表（补齐新到期信号的价格）
+
+# 2. Publish the bundle and take the reported commit-pinned base URL.
+zsh scripts/i3_publish_day.sh "$DAY"
+
+# 3. Preview the commitment arguments, then send.
+zsh scripts/i3_send.sh "$DAY" "$MANIFEST_BASE"           # dry run
+zsh scripts/i3_send.sh "$DAY" "$MANIFEST_BASE" --send
+
+# 4. Verify signals sequentially, then update the summary for newly matured prices.
 .venv/bin/python -m scripts.live_summary --fetch-prices
 ```
 
-- **时间窗口**：entry = `live_daily` 开始时的主网 head + `--entry-delay`。抓数据的时间
-  也算在里面，所以用 600（约 2 小时）而不是默认 300。提交器在主网 head 距 entry 不足
-  10 块时拒绝发送。**第 1 步跑完后要在 entry 前约 1.5 小时内做完第 2、3 步**，
-  错过了这批就作废（提交器会拒绝），只能删掉当天目录重跑。
-- **数据源**：用公共 dRPC。缓存 `runs/i3/cache.sqlite` 按 `(provider, 查询)` 存，
-  查询落在固定的 100 块网格上，所以第二天起只需补约 7,200 块的增量（约 580 次请求）。
-  **换 provider 会让缓存失效**，所以全程固定用 dRPC。
-- **Alchemy**：免费档 `eth_getLogs` 每次最多 10 块，用它抓数据请求量是 10 倍，所以不用来抓。
-  key 存在 `~/.msbd5017/mainnet_rpc.env`（和私钥分开），用于发送前查主网 head、
-  以及验证时作为第二家独立数据源。
-- **公开地址**：bundle 推到 [`arianaxinjie/msbd5017-data`](https://github.com/arianaxinjie/msbd5017-data)
-  的 `live/<day>/bundles/`，`manifest_uri` 用 `raw.githubusercontent.com/.../<commit SHA>/live`。
-  用 SHA 而不是分支名，地址指向的内容就不能再改。这解决了 `remaining_todo.md` §6 第 10 条。
-
-- **发送要持钥人本人跑**：`i3_send.sh` 会 `source ~/.msbd5017/sepolia_deployer.env`，
-  私钥只交给 `cast`。Claude Code 读不到这个文件（权限拦截），推公开仓库也被拦过，
-  所以第 2、3 步目前由张歆洁在自己的终端里运行。
-- **11-18 遇到的问题**：公共 dRPC 断线 4 次（`OSError after 4 attempts`），每次重跑都从缓存
-  续抓、不丢数据。重跑会重新读主网 head，所以 entry 也会顺延；一个 UTC 日只能有一个
-  `signals.json`，中断留下的半成品目录（没有 `signals.json`）删掉即可。
+- **Entry timing.** The entry is the mainnet head at the start of `live_daily` plus `--entry-delay`. Fetching consumes some of that time, so I used 600 blocks (about two hours) instead of the default 300. The submitter refuses to send when the mainnet head reaches `entry - 10` under the default margin. The publish and send steps normally had about 1.5 hours after generation. If a batch misses the deadline, verify that no signal from it has already been committed before setting the expired local run aside and generating a replacement.
+- **Capture and cache.** I used public dRPC for data capture. The first day took about two hours to issue 2,896 requests from an empty cache. `runs/i3/cache.sqlite` keys cached responses by provider and query on a fixed 100-block grid. Subsequent days fetched roughly 7,200 additional blocks, about 580 requests. Switching providers prevents reuse of the existing responses.
+- **Alchemy.** The free tier accepted at most 10 blocks per `eth_getLogs` call at the time, which would have required ten times as many log requests as the 100-block capture configuration. The local `~/.msbd5017/mainnet_rpc.env` supplied the Alchemy endpoint for reading the mainnet head before submission and for verification. This configuration was stored separately from the signer credentials.
+- **Published bundles.** `i3_publish_day.sh` put files under `live/<day>/bundles/` in the [public data repository](https://github.com/arianaxinjie/msbd5017-data) and printed a `raw.githubusercontent.com/.../<commit SHA>/live` base. The manifest URI used that exact commit instead of a moving branch name. This addressed [the local manifest URI issue](remaining_todo.md) in §6, item 10. The [deployment record](sepolia_deployment.md) includes the indexing and verification commands used in step 4.
+- **Operator terminal.** I ran the publishing and signing commands in my own terminal. `i3_send.sh` reads `~/.msbd5017/sepolia_deployer.env` and passes the signer key to `cast`. At the time, tool permissions blocked access to this file and had blocked a push to the public data repository.
+- **Day 1 recovery.** Public dRPC disconnected four times (`OSError after 4 attempts`). A rerun reused the cached responses. It also read a new mainnet head, moving entry later. The script expects at most one completed `signals.json` for a UTC date. An interrupted directory without that file can be set aside before regenerating.

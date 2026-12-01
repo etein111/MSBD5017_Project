@@ -1,14 +1,14 @@
 # 剩余待办与分工（2026-11-15 快照）
 
-> **2026-11-26 晚更新：I3 实盘到 11-26 结束，不再跑到 11-28。** 共 9 天（11-18 ~ 11-26）、34 个真实承诺（trial 1–34），全部验证 `complete`，已超过 ≥ 24 的验收线；再跑两天只多 8 个同规则、同资产的信号，不改变结论。最后一批的 horizon 已于 11-27 finalized，最终表已生成：34 个全部到期，方向性 13 个中 6 个命中。R4/R5 引用实盘数字请按 34 个。
+> **2026-11-26 final update (I3).** The run ended on 26 November after nine days with 34 Sepolia commitments (trials 1–34), above the target of 24. The remaining two planned days would have added eight signals using the same assets and rules. All 34 passed verification. Their horizons had all finalized by 27 November, and the final table records six hits among 13 directional signals.
 
-> **2026-11-26 更新：** I3 实盘已跑 9 天（11-18 ~ 11-26），累计 34 个真实承诺（trial 1–34），全部验证 `complete`。11-26 提交器在发完两笔后因 Sepolia RPC 暂缺区块 header 崩溃，记录已从链上重建、提交器已加重试；WBTC BUY 验证第 4 次才通过（provider / bundle host / 本机网络先后出问题，无不一致）。实盘**跑到 11-28**，预计共 42 个。
+> **2026-11-26 earlier update (I3).** The count reached 34 and all commitments passed verification. A mined transaction had a receipt before the RPC could serve its block header, so I rebuilt the missing local record and added a retry. A WBTC BUY signal passed on its fourth verification attempt after provider, hosting, and local network failures. The plan at the time was still to reach 42 commitments on 28 November. The final update above records the actual stopping point.
 
-> **2026-11-25 更新：** I3 实盘已跑 8 天（11-18 ~ 11-25），累计 30 个真实承诺（trial 1–30），全部验证 `complete`。11-25 回到从公开 URL 验证（WBTC 两条第一次下载 manifest 失败，重跑通过）。实盘**跑到 11-28**，预计共 42 个。
+> **2026-11-25 update (I3).** All 30 commitments through day 8 reached complete. Both WBTC manifest downloads initially failed and succeeded on retry. The planned end was then 28 November with 42 commitments.
 
-> **2026-11-24 更新：** I3 实盘已跑 7 天（11-18 ~ 11-24），累计 26 个真实承诺（trial 1–26），全部验证 `complete`，已超过 ≥ 24 的目标。11-24 因 GitHub raw 返回 `503`，改为从固定 SHA 的本地检出验证（`sepolia_handoff.md` §8.2f）。实盘**跑到 11-28**（最后一批在 11-29 截止前到期），预计共 42 个。
+> **2026-11-24 update (I3).** The count reached 26, above the target of 24. All passed verification. GitHub raw returned HTTP 503, so I verified the four daily bundles from a local checkout at the published commit SHA. The plan at the time was to run through 28 November, with the last horizons ending before the 29 November deadline. See `sepolia_handoff.md` §8.2f.
 
-> **2026-11-18 更新：** I3 实盘已开始。首笔真实承诺（WETH、WBTC 各 1 条，live ledger，trial 1/2）已上 Sepolia，bundle 公开在 `msbd5017-data` 的 `live/2026-11-18/`；11-19 起每天 4 个信号。详见 `docs/sepolia_handoff.md` §8。
+> **2026-11-18 update (I3).** The first WETH and WBTC commitments (trials 1 and 2) were posted to the live Sepolia ledger. Their bundles were published under `msbd5017-data/live/2026-11-18/`. From 19 November, the schedule was four signals per day. See `sepolia_handoff.md` §8.
 
 > **2026-11-17 晚更新：** C3 已部署（张歆洁代跑，张沛复核链上参数），I1 已合入 main，
 > I2 全量回放（B/C 各 104）已完成，E4 已用真数据完成，C7 混合模式与干净环境复现已跑通。
@@ -50,39 +50,37 @@
 | 5 | R5 填数字（`«TBD»` 单元格） | ⬜ | 等 I2/I3 结果 |
 | 6 | A8 表达力测量 | ⬜（可砍） | 3 周裁剪项，有余量再做 |
 
-### 张歆洁（Track B · I3 · R2/R3）
+### Xinjie Zhang · Track B, I3, R2/R3
 
-| # | 事项 | 状态 | 前置 / 说明 |
+See the [English handoff](track_b_handoff.md) for implementation links, reproduction steps, and the final I3 evidence.
+
+| # | Item | Status | Details |
 |---|---|---|---|
-| 1 | **I3 实盘每日运行**（≥ 24 个真实承诺信号） | ✅ 已完成（34 / 24），11-26 结束 | 11-18 首笔已承诺并端到端验证：2 个 HOLD 信号，两条都是 `complete`（L1 全量 2,896/2,896，公开 bundle）。tx 与验证见 `sepolia_deployment.md` *First commitment*。11-19 起 `RULE_PLANS` 加 SELL，每天 4 个。11-19 ~ 11-26 每天 4 个已承诺并验证 `complete`（`sepolia_handoff.md` §8.2a–§8.2h；11-24 的 bundle 从固定 SHA 的本地检出读取，其余都走公开 URL）。**11-26 提前结束**（原计划跑到 11-28、共 42 个）：34 个已超过验收线，多出的 8 个信号同规则同资产，不改变结论。每日流程见 `sepolia_handoff.md` §8.3 |
-| 2 | 发布数据集时把 `artifacts/metrics_table.json` 列进 `files[]` | ✅ 已关闭（11-26） | 指标表是**按 cutoff** 算的，凡是被承诺的数据集都已附表：实盘 `live_daily.py` 每个资产一份 manifest 附表（`ebcadfd`），回放 `i1_replay_from_dataset.py` 每个回放点用 `attach_table` 附表，承诺的都是附表后的 root。B7 的两个父数据集横跨 6 个月、没有单一 cutoff，放一张表没有意义，所以按设计只含 envelope，不再改 |
-| 3 | 与 A2 核对 `borrow_rate` 标度（1e27 ray → fraction） | ✅ 已核对 | 见 §4 第 2 条 |
-| 4 | R2 Related work / R3 信任模型定稿 | ✅ 已合稿（11-18） | `report/R2_related_work.md`（§2）、`report/R3_trust_model.md`（§3）。8 篇文献已全部核对原文（arXiv 摘要页、ERC-8274 草案、SSRN 页面由张歆洁手动打开）；只剩 Aevum/Argus/NEXUS 没有链接，R2 里只称作 hackathon 项目、不描述其内容。见 R2 末尾的 Source check 表。R3 已补跨链时间戳信任假设、`liquidity_change` 局部深度说明、实盘验证结果（§3.4 为最终的 34 个；11-27 到期结果已补齐，最终表见第 6 条） |
-| 5 | 提供给 I1/I2 的回填数据位置与 URI | ✅ 不再需要 | I1 直接从 B7 公开数据集切回放点（见 §3 第 3 条） |
-| 6 | 实盘汇总表（供 R4/R5 引用） | ✅ 已建（11-22），每天更新 | `python -m scripts.live_summary --fetch-prices` 生成 `eval/results/live/`（`summary.json`、`table.md`、`prices.json`）：每条信号的 verdict、gas、承诺比 entry 提前多少块、cutoff→承诺秒数、已到期信号的毛收益与方向命中。价格是到期且 finalized 后在精确主网高度读的 `slot0`（dRPC 取、Alchemy 逐个核对一致），不进 bundle。截至 11-26：34 个，全部 `complete`，gas 中位 1,034,185，最少提前 336 块，cutoff→承诺中位 3,895 s；34 个全部到期，方向性 13 个中 6 个命中，平均方向毛收益 +0.53%（样本小且相关，只做描述）。11-26 两个 BUY 均命中（WETH +2.81%、WBTC +1.98%）。最终表已生成（11-27），4 个新价格经 Alchemy 核对一致 |
-| 7 | 项目结束后在 Alchemy 后台重新生成 API key | ⬜ 需本人在 Alchemy 后台操作 | key 在截图里出现过；免费档，风险只是额度被用。I3 已结束，**11-27 跑完最终表**（会用这个 key 核对价格）之后即可重新生成；新 key 写回 `~/.msbd5017/mainnet_rpc.env` |
+| 1 | Run I3 daily and submit at least 24 live commitments | Complete · 34 commitments | The first day produced two HOLD signals, with full L1 checks on 2,896 envelopes per signal. From 19 November, the BUY and SELL rules produced four signals per day. The run finished on 26 November. All commitments eventually reached complete. The four bundles on 24 November were read from a checkout at the published SHA. See [the daily log](sepolia_handoff.md). |
+| 2 | Include `artifacts/metrics_table.json` in `files[]` | Complete · 26 November | Each signal commitment includes the table calculated for its cutoff. The live tool attaches a separate table for each asset (ebcadfd), and historical replay attaches the table at each selected point. The B7 parent archives contain envelopes across entire windows, so the metrics tables belong in the per-cutoff manifests. |
+| 3 | Check the scale of `borrow_rate` | Complete | The decoder returns the Aave ray integer. The metrics code divides by 1e27 once to obtain the annual rate as a fraction. See the [data dictionary](data_dictionary.md) and §4, item 2. |
+| 4 | Finalize related work and the trust model | Complete · merged 18 November | The final [R2](../report/R2_related_work.md) and [R3](../report/R3_trust_model.md) cover the checked sources, the cross-chain timing assumptions, local liquidity depth, and the final live results. R2 mentions Aevum, Argus, and NEXUS only as hackathon projects because direct sources describing them were unavailable. |
+| 5 | Provide the historical data to the replay workflow | Complete | I1 selected replay points directly from the B7 public datasets. A separate transfer of the local databases was unnecessary. |
+| 6 | Produce the live summary and final outcome table | Complete · 27 November | Run `python -m scripts.live_summary --fetch-prices` to generate the files in `eval/results/live/`. Final totals are 34 verified commitments, 34 matured, and 6 hits out of 13 directional calls. Median gas was 1,034,185. The minimum pre-send lead was 336 mainnet blocks, and the median cutoff-to-commit time was 3,895 seconds. Mean directional paper return was +0.53% before fees. The sample is small and correlated. The two final-day BUY signals both hit (WETH +2.81%, WBTC +1.98%). Entry and horizon prices were read from `slot0` after finality and cross-checked against Alchemy. The prices stay outside the decision bundles. |
+| 7 | Rotate the Alchemy credential after the final price check | Owner follow-up · status unconfirmed | The final price check finished on 27 November. The credential owner can rotate the key in Alchemy and update their local RPC environment file. |
 
-#### 张歆洁已完成（汇总，11-18）
+#### Xinjie Zhang's work log
 
-| 时间 | 完成的事 | 产物 / 位置 |
+| Date | Work completed | Evidence |
 |---|---|---|
-| 11-11 ~ 11-15 | **Track B 数据管线**：B1 回填（IS/OOS 各约 5.5 万 envelope，含断线自动续跑）、B3 manifest、B4 PIT 校验、B5 双 provider 抽查（50/50 逐字节一致）、B6 质量报告、B8 数据字典 | `data/`、`docs/b1_backfill.md`、`docs/track_b_acceptance.md` |
-| 11-15 | **B7 公开数据集**：IS/OOS 两个归档发布到 GitHub Release，第三方凭 URI 下载即可重算 root | [`msbd5017-data` `data-v1`](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1) |
-| 11-15 | **B9 回放数据集 + B10 基线**；IS 上选定并冻结规则组合基线（48 个预注册候选） | `agent/baselines/rule_combo_v1.json` |
-| 11-15 | R2 相关工作、R3 信任模型草稿；Track B 交接文档；Track B 合入 main | `docs/report_r2_r3_draft.md`（`4b8bd4b`） |
-| 11-16 | `metrics_table.json` 进实盘 `files[]`（§2 第 2 条）；核对 `borrow_rate` 标度（§4 第 2 条）；查清 `liquidity_change` −54% 是局部深度效应（§6 第 12 条） | `ebcadfd`、`a9610f5` |
-| 11-17 | **Sepolia 部署两份 `SignalLedger`**（代张沛跑，读链核对）；**写链上提交器** `CastSubmitter` + `commit_live.py`（11 条测试，含 anvil 真合约端到端）；发现跨链区块号比较问题并交给张沛（已修） | `docs/sepolia_deployment.md`、`docs/sepolia_handoff.md` §6–§7 |
-| 11-18 | **I3 实盘第 1 天**：生成 WETH/WBTC 两个信号 → bundle 公开到 `msbd5017-data/live/2026-11-18/`（按 commit SHA 固定地址）→ 两笔真实承诺上 Sepolia live ledger（trial 1/2）→ 用公开 bundle 端到端验证，**两条都是 `complete`**，L1 全量 2,896/2,896 | `docs/sepolia_deployment.md` *First commitment*、`sepolia_handoff.md` §8.1 |
-| 11-18 | 修验证器 CLI：`--bundle` 收 https 地址会丢一个 `/`，公开 bundle 都验不了 | `d4e3a12` |
-| 11-18 | `RULE_PLANS` 加 `trend_follow` SELL（11-19 起每天 4 个信号）；每日脚本 `scripts/i3_publish_day.sh`、`scripts/i3_send.sh`；每日流程与踩坑写进 handoff | `e66e1c2`、`sepolia_handoff.md` §8.2–§8.3 |
-| 11-18 | **R2/R3 合进报告**：逐篇核对 8 篇文献原文，写成 `report/R2_related_work.md` 与 `report/R3_trust_model.md` | 见 §2 第 4 条 |
-| 11-18 | 顺带关掉的跨线条目：起始日与节奏（§4 第 5 条）、`manifest_uri` 是本地路径（§6 第 10 条）、`agent` 地址是占位符（§6 第 11 条） | 见各条 |
-| 11-23 | **按中期反馈改 R2/R3**（只动本人负责部分）：R3 新增 §3.0（声明的是「输入及时承诺」而非「推理正确」，收窄问题范围）、§3.2a（RPC 区块范围/限速/并发/历史访问限制与缓存、退避重试的处理，以及为何不用 Binance/OKX/Birdeye）、§3.5 策略参数不保密（ZK 可作扩展）；§3.4 实盘数字更新到 22 个承诺；R2 在 [8] 处补一句 ZK 隐藏参数 | `report/R3_trust_model.md`、`report/R2_related_work.md` |
-| 11-24 | **I3 实盘第 7 天**，累计 26 个承诺，**超过 ≥ 24 的验收线**；公开 URL 验证因 GitHub raw `503` 失败，改为从固定 SHA 的本地检出验证（tree hash 与 GitHub 一致），4 条全部 `complete`。R3 §3.2a/§3.4 与实盘汇总表同步到 26 个 | `sepolia_handoff.md` §8.2f、`report/R3_trust_model.md`、`eval/results/live/` |
-| 11-25 | **I3 实盘第 8 天**，累计 30 个承诺，4 条全部 `complete`，回到从公开 URL 验证（WBTC 两条首次下载 manifest 失败，重跑通过）。11-24 的两个 SELL 到期都命中，方向性命中 4/9。R3 §3.4 与实盘汇总表同步到 30 个 | `sepolia_handoff.md` §8.2g、`report/R3_trust_model.md`、`eval/results/live/` |
-| 11-26 | **I3 实盘第 9 天**，累计 34 个承诺，4 条全部 `complete`（公开 URL）。两条 BUY 规则自 11-18 后首次触发。第一次发送在两笔上链后因 Sepolia RPC 暂缺 header 崩溃：WETH SELL 的记录从链上重建（交易 input 与 calldata 逐字节一致），`CastSubmitter` 加了 header 重试与测试。WBTC BUY 前 3 次验证因 dRPC `408`、GitHub raw 缺文件、本机连接被拒失败，第 4 次通过。11-25 的两个 SELL 到期未命中，方向性 4/11 | `sepolia_handoff.md` §8.2h、`verifier/submitter.py`、`report/R3_trust_model.md`、`eval/results/live/` |
+| 11–15 November | Built the Track B historical data pipeline, including resumable backfill, manifests, PIT validation, cross-provider checks, quality reports, and the data dictionary. All 50 sampled records agreed across providers. | [Backfill](b1_backfill.md), [acceptance checks](track_b_acceptance.md), [data dictionary](data_dictionary.md) |
+| 15 November | Published the two B7 archives and verified that the public downloads reproduced the original roots. Built point-in-time replay inputs and selected a rule combination from 48 registered candidates, using only the in-sample data before freezing the rule. | [Data release](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1), [frozen rule](../agent/baselines/rule_combo_v1.json) |
+| 15 November | Drafted R2 and R3 and prepared the original Track B handoff. Track B merged into main at 4b8bd4b. | [Original report draft](report_r2_r3_draft.md), [updated handoff](track_b_handoff.md) |
+| 16 November | Added the metrics table to live `files[]`, checked the Aave borrow-rate scale, and diagnosed the roughly 54% WETH liquidity-depth fall as an active price range effect. | ebcadfd, a9610f5, [quality findings](track_b_acceptance.md) |
+| 17 November | Broadcast both Sepolia ledger deployments. Implemented `CastSubmitter` and `commit_live.py`, with an end-to-end test against a real contract on Anvil. Found the cross-chain block-number comparison issue and handed it over for review. | [Deployment record](sepolia_deployment.md), [submitter code](../verifier/submitter.py), [tests](../tests/test_submitter.py) |
+| 18 November | Published and committed the first WETH and WBTC bundles at URLs pinned to a Git commit. Both commitments reached complete with all 2,896 envelopes checked. Corrected the verifier CLI handling of HTTPS bundle URLs and added the SELL rule for subsequent days. | d4e3a12, e66e1c2, [I3 log](sepolia_handoff.md) |
+| 18 November | Prepared the daily publication and sending scripts. Checked eight sources for the final R2 and R3 sections and merged the report drafts. | [Publication script](../scripts/i3_publish_day.sh), [sending script](../scripts/i3_send.sh), [R2](../report/R2_related_work.md), [R3](../report/R3_trust_model.md) |
+| 23 November | Addressed interim feedback in R2/R3. Explained input timing, provider limits, cache and retry behavior, the data-source choice, and the scope for future strategy privacy. Updated R3 to 22 commitments. | [R2](../report/R2_related_work.md), [R3](../report/R3_trust_model.md) |
+| 24 November | Reached 26 commitments, above the target of 24. GitHub raw returned HTTP 503. Verified that the local checkout matched the published tree at the same SHA and used it to verify all four bundles. | [I3 log, day 7](sepolia_handoff.md) |
+| 25 November | Reached 30 commitments. Public URLs worked again after two WBTC manifest downloads were retried. Both SELL calls from the previous day hit, bringing directional hits to 4 out of 9. | [I3 log, day 8](sepolia_handoff.md) |
+| 26–27 November | Finished at 34 commitments. Recovered the missing WETH SELL record after a mined transaction's header was temporarily unavailable, checked that its input matched the expected call data, and added a retry and a test. WBTC BUY passed on its fourth verification attempt after transient failures. The two SELL calls from 25 November missed, taking the directional count to 4 out of 11 before the last day matured. The final price check and results table brought the count to 6 out of 13. | 139d696, [I3 log, day 9](sepolia_handoff.md), [final results](../eval/results/live/table.md) |
 
-以上全部已在 main（11-18 的几行经 `xinjie/i3-live` 合入）。
+The work above has been merged into main. The local raw run outputs are separate from the committed summaries.
 
 ### 张沛（Track C · I2 · I4 · I5 · R1/R4）
 
@@ -118,7 +116,7 @@
 | 8 | **L0/合约把 Sepolia 区块号与主网区块号直接比较**（`l0.finalized` 对真实承诺会失败） | ✅ 已修（11-17） | L0 跨链时改比时间戳（12 s/块换算 finality 与 horizon）；同链仍比块高，detail 标明模式。合约两条跨链恒真已在 `trust_model.md` 写成信任假设，由提交器发送前检查并记回执。详见 `track_c_handover.md` §11.2 |
 | 7 | 文件摘要约定：B 用 `envelope_hash()`，C 用字节哈希 | ✅ 已复核（11-17） | 双约定可接受：两者都是内容摘要，`dataset_root` 绑定 manifest 声明的那一种；非 envelope 文件仍只认字节哈希。无需回滚 |
 | 4 | I2 的 L1 抽样规模写进 R4 | ✅ 已定（11-17） | 回放 2,894/2,894（`sampled=false`）；C7 64/2,894（`sampled=true`） |
-| 5 | 实盘窗口起始日（11-16）与信号节奏 | ✅ 实际从 11-18 开始（等部署与提交器）；每个 UTC 日跑一次，11-18 为 2 个信号，11-19 起 4 个（BUY + SELL × WETH/WBTC）。见 `sepolia_handoff.md` §8.2 |
+| 5 | I3 start date and daily cadence | Complete. The run started on 18 November after the deployment and submitter were ready. It ran once per UTC day. The first day produced two signals. From 19 November onward, the BUY and SELL rules produced four signals per day across WETH and WBTC. See `sepolia_handoff.md` §8.2. |
 | 6 | 回放与实盘的承诺时序分开报告（R2 风险） | ✅ 已在 R4 §5.6 / R5 §6.4 写明 |
 
 ## 5. 建议的开工顺序
@@ -126,8 +124,8 @@
 1. ~~**张沛**：Sepolia 部署~~（✅ 11-17 已部署）→ **张沛**：源码验证 + 抽样规模决策。
 2. **叶川**：合入 I1 分支 → 用 rule 源跑真实回放 → 交接 run records。
 3. **张沛**：拿 run records 跑 I2 → 出 E1/E2/E3 表。
-4. ~~**张歆洁**：启动 I3 每日实盘~~（✅ 11-18 已开始，首笔验证 `complete`）→ 11-26 结束，共 34 个。
-5. **叶川 + 张沛**：R5 / R4 填数字；~~**张歆洁**：R2/R3 合稿~~（✅ 11-18 已合稿）。
+4. **Xinjie Zhang:** Started daily I3 operations on 18 November. The first commitments passed verification. The run ended on 26 November with 34 commitments.
+5. **叶川 + 张沛**：R5 / R4 填数字；**Xinjie Zhang:** Merged R2 and R3 on 18 November.
 
 ## 6. I1 真实运行（作业 782414）暴露的问题
 
@@ -147,7 +145,7 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 | 9 | **θ 又等于默认值 0.01（1/1）** | `07_model_response.json` | 可能仍有阈值锚定，影响表达力结论 | 叶川（分析）+ 张沛（I2） | ⬜ 未做：I2 的 104 个决策是 rule 源（θ 来自冻结规则参数），统计它不能回答“模型是否锚定默认 θ”；只有 1 个 LLM 信号，n=1 没有分布可言。要么用 LLM 回放重跑，要么在报告里写成未测（R4 已按未测写） |
 | 10 | **`manifest_uri` 是本地 `file://`** | `11_commit.json` | 第三方无法凭承诺取回数据集 | 叶川 + 张歆洁 | ✅ 实盘已解决（11-18）：bundle 推到 `arianaxinjie/msbd5017-data` 的 `live/<day>/`，`manifest_uri` 用按 commit SHA 固定的 raw.githubusercontent 地址。I1 回放产物仍是本地 URI |
 | 11 | **`agent` 地址是占位符** | `i1_gpu_demo.verify_run` 用 `0xa1…` | 链上事件里的 agent 与真实签名者不一致 | 叶川（I3） | ✅ 实盘已解决（11-18）：链上事件的 agent 就是签名钱包 `0x8703…1471`，全程固定 |
-| 12 | ✅ **`liquidity_change` 单窗口 −54%**：数据无误 | `04_table.json`（3600） | 张歆洁用 `runs/b1/is.sqlite` 复查（WETH，18,255,665 → 18,259,265）：深度 31.5 亿 → 14.4 亿美元，断崖出现在 18,258,365 → 18,258,665，同期价格 1674.8 → 1725.8（+3%，tick 202085 → 201785，约 300 tick）；窗口内 82 mint / 79 burn，多为同块 JIT 一加一撤，LP 净变动可忽略 | 张歆洁 | 原因是价格移出 LP 集中区间，`liquidity_depth_usd` 只计当前 tick 附近的活跃流动性。不是 LP 撤离，也不是解码/单位问题。✅ 11-22 收尾：R3 §3、R5 §6.4 都已写明这是「局部深度」的定义效应；B6 `quality_report.py` 加了诊断项（最大深度变动 + 同步价格/tick 位移，不计失败），结果见 `track_b_acceptance.md` B6 |
+| 12 | **WETH `liquidity_change` fell by about 54% over one 3,600-block window** | `04_table.json` (window length 3,600) | I checked WETH at blocks 18,255,665–18,259,265 in `runs/b1/is.sqlite`. Depth fell from about $3.15 billion to $1.44 billion over the full window. The steepest step occurred at blocks 18,258,365–18,258,665. Price rose from about $1,674.8 to $1,725.8, crossing about 300 ticks (202,085 to 201,785). The 82 Mint and 79 Burn events were mostly same-block additions and removals, with little net position change. | Xinjie Zhang | The price moved out of a concentrated liquidity range. `liquidity_depth_usd` measures active liquidity near the current tick. On 22 November I documented that interpretation in R3 and coordinated the corresponding note in R5. I added a diagnostic for the largest depth move and its corresponding price and tick changes to the B6 quality report. It is reported separately from check failures. See `track_b_acceptance.md`, B6. |
 | 13 | **trace 的 bundle/artifacts 载荷列全部 2.9k 文件** | `14_bundle.json` 268 KB、`17_artifacts.json` 558 KB | 打点文件臃肿 | 叶川 | 回显已只列前 6 项；JSON 里可改为摘要 + 单独清单文件 |
 | 14 | **I1 的 `dataset_root` ≠ B9** | bundle 把指标表纳入 `files[]` | I2 必须用 I1 的 manifest，不能拿 `points.json` 对账 | 张歆洁 + 张沛 | ✅ 按设计保留（11-26）：被承诺的是附表后的 root，B9 是不含表的选点清单，两者本来就不该相等；I2 已用 I1 的 manifest（见 §4 第 3 条） |
 
@@ -155,7 +153,7 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 
 **2026-11-15 已修（叶川）：** #1 前瞻收益由父数据集计算；#2 回执带区块时间戳；#3 `trials.json` 持久计数（B 的决策也占一个 trial）；#8 跑批前 warmup；#13 文件清单单独落盘。
 #4 部分解决：失败的调用会先占用一个 trial 号，但还没有链上 `commitTrial` 事件（等 I3）。
-**11-26（张歆洁）：** I3 实盘全是规则计划、不调用模型，所以没有失败的调用要上链；34 个链上 `trialIndex`（1–34）连续、无空号。`commitTrial` 的链上路径在实盘中未被用到，仍属未测。
+**2026-11-26 (Xinjie Zhang).** I3 used fixed rule plans and made no model calls. The chain recorded all 34 `trialIndex` values consecutively (1–34). The live run did not exercise `commitTrial`.
 
 **结论：** 阻断 I2 的 #1–#3 已修；#4–#6 中 #5/#6 已于 11-17 由张沛修复/验证，#4 的链上部分 I3 用不到（实盘不调用模型），见上。
 
