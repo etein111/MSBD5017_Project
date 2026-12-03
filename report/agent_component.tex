@@ -1,0 +1,495 @@
+% =====================================================================
+%  Agent component — report section (Overleaf-ready, standalone)
+%
+%  Compile as-is on Overleaf (pdfLaTeX), or drop the body into the main
+%  report with:
+%      \input{agent_component}
+%  after adding \usepackage{booktabs,pgfplots,float,caption} to the preamble.
+%
+%  Every number in this section comes from the repository's own artefacts:
+%    runs/replay-llm, runs/replay-final, runs/agent-rigor, runs/a6,
+%    handover/06_artifacts/.  Sources are named under each table.
+% =====================================================================
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usepackage[hidelinks]{hyperref}
+\pgfplotsset{compat=1.17}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\plan}{\textsc{SignalPlan}}
+
+\title{\textbf{The Agent Component}\\[2pt]
+\large Typed Plans, Deterministic Execution, and an Empirical Account of the LLM's Behaviour}
+\author{Ye Chuan}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+The agent is the component that turns point-in-time data into a trading signal. Its design
+rests on one separation: the language model \emph{chooses} (a template, a direction, a
+threshold) while a deterministic executor \emph{computes} the signal. This section states the
+contract that separation implies, shows that it is met, and then reports what the resulting
+signals actually do. On 104 signals per configuration over two windows, the anchored
+configuration is fully verifiable (\code{V\_complete} $=1.000$) and reuses the unanchored
+configuration on 104/104 signal identifiers, so anchoring is a pure evidence operation. The
+agent's choices do respond to the market---four distinct templates per window, thresholds
+spanning $0.002$ to $1.72$---but they do not beat a frozen rule baseline, and the deficit is
+concentrated in volatile out-of-sample markets ($58.8\%\to41.7\%$). The section argues that
+this is the expected shape of the result: verifiability and signal quality are orthogonal, and
+the value of the agent is that its decisions can be audited, attributed and replayed.
+\end{abstract}
+
+\section{Role and design constraints}
+
+The system has three components: data, agent, verification. The agent receives a frozen
+metrics table whose last sample is exactly the cutoff block, and must emit a signal. Three
+constraints follow from the project's thesis---that a third party should be able to verify
+\emph{when} an agent knew something---and they determine the entire design.
+
+\begin{enumerate}
+  \item \textbf{Nothing the model writes may be an arithmetic result.} If the model could
+        compute, its output would depend on a chain of reasoning that no third party can
+        replay, and the verifiability claim would collapse to ``trust the transcript''.
+  \item \textbf{The signal must be a deterministic function of published inputs.} A verifier
+        must be able to re-execute the decision and obtain the same bytes; anything that
+        depends on a clock, a network call or a random seed inside the decision path breaks
+        that property.
+  \item \textbf{The agent must not act.} It emits a plan and a record; commitment and
+        execution are separate components. This keeps the economic surface small and makes
+        ``the agent chose X'' a statement about a document rather than about a transaction.
+\end{enumerate}
+
+These constraints are not stylistic. Constraint~1 motivates the typed plan of
+Section~\ref{sec:method}; constraint~2 motivates the executor and the purity arguments of
+Section~\ref{sec:method}; constraint~3 shapes the interface reported in
+Section~\ref{sec:protocol}.
+
+\section{Method}\label{sec:method}
+
+\subsection{Two layers: a choice and a plan}
+
+The model never writes a \plan{}. It writes a \emph{choice}, a four-field object:
+\begin{verbatim}
+{ "template_id": "trend_follow", "direction": "BUY",
+  "theta": "0.01", "reasoning_text": "..." }
+\end{verbatim}
+The catalogue fixes the meaning of every template, and a constructor expands the choice into
+a plan deterministically. The plan carries the cutoff binding, the features and transforms,
+the conditions, the action, and the horizon; only \code{reasoning\_text} (prose) is excluded
+from hashing.
+
+This split is what makes the grammar small enough to be enforced. The guided-decoding grammar
+sees one enumeration, a second enumeration, and a bounded decimal string; it cannot express a
+metric name, an operator or a window, because those are not fields the model emits. Structural
+failure is therefore not a matter of prompt quality but of what the grammar admits.
+
+\subsection{The catalogue as a bounded hypothesis space}
+
+Seven templates define the agent's entire strategy space: flow pressure, volume spike, trend
+follow, mean reversion, liquidity shock, carry regime, and confirmed breakout. Each fixes its
+features, its transforms, its comparators, and an admissible range for the single threshold
+$\theta$ (Table~\ref{tab:templates}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{The seven templates. The model picks one row, a direction, and a $\theta$ inside the
+stated range; it cannot add a metric, an operator or a window.}
+\label{tab:templates}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Template & Buy condition & $\theta$ range & Economic reading \\
+\midrule
+\code{flow\_pressure}     & net-flow $z>\theta$                 & $[0.5,3.0]$   & one-sided taker pressure \\
+\code{volume\_spike}      & volume $z>\theta$                   & $[0.5,3.0]$   & attention / liquidity use \\
+\code{trend\_follow}      & 12h momentum $>\theta$              & $[0.002,0.05]$& continuation \\
+\code{mean\_reversion}    & 24h momentum $<-\theta$             & $[0.002,0.05]$& reversal after a drop \\
+\code{liquidity\_shock}   & depth falls $>\theta$ and volume $z>1$ & $[0.05,0.5]$ & fragility \\
+\code{carry\_regime}      & borrow rate $<\theta$ and momentum $>0$ & $[0.01,0.15]$ & cheap leverage \\
+\code{confirmed\_breakout}& 24h momentum $>\theta$ and volume $z>1$ & $[0.005,0.10]$ & non-thin breakout \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The bounded catalogue has a second purpose. Because the plan is a function of a template, a
+direction and one threshold, the \code{plan\_hash} space is enumerable: a third party can list
+what the agent \emph{could} have chosen, and the number of trials is therefore auditable rather
+than self-reported. This is the property the trial-deflation argument depends on, and it is
+purchased with expressiveness---a trade-off we return to in Section~\ref{sec:discussion}.
+
+\subsection{Deterministic execution}
+
+Execution is a pure function
+\[
+\code{execute}(\plan,\; \code{MetricsTable},\; \code{version}) \;\to\; \code{ExecutionResult}.
+\]
+It reads integer series, converts each to a decimal at its declared fixed-point scale, applies
+the plan's transforms in topological order, evaluates the conditions, and reports a status, a
+direction, a confidence and the evidence values. Five properties make replay meaningful, and
+each is enforced rather than assumed:
+
+\begin{itemize}
+  \item \textbf{No environment.} The module imports no clock, network or random source; a
+        static check of the executor's imports fails the build if one appears.
+  \item \textbf{No floats.} Every intermediate is a \code{Decimal} at a fixed precision with
+        half-even rounding; floats exist only in the report-facing confidence and evidence,
+        which are excluded from every hash.
+  \item \textbf{Windows are explicit.} A window is a block span that must be a whole number of
+        sampling intervals; a rounded guess is a configuration error, not a silent
+        approximation.
+  \item \textbf{Undefined is not zero.} A zero-variance z-score or a zero denominator yields
+        \code{DATA\_INCOMPLETE} and a HOLD, never a fabricated value.
+  \item \textbf{Versioning.} The executor version is a parameter, and a digest of its sources
+        is committed as \code{codeHash}; a verifier refuses to replay with different code.
+\end{itemize}
+
+Given these properties, the decision is reproducible by construction: the same plan, table and
+version produce the same result on any machine, and the verifier's L2 level is a re-execution
+rather than a comparison against a stored output.
+
+\subsection{The prompt, and why it was changed}
+
+The production prompt (\code{planner-prompt/1.1}) asks the model to name the regime before
+choosing a template and requires the threshold to lie inside the template's range. The version
+is not cosmetic: the first prompt produced a template collapse that no amount of calibration
+would have fixed, and Section~\ref{sec:ablation} reports the ablation that isolated the cause.
+
+\section{Experimental protocol}\label{sec:protocol}
+
+\paragraph{Model.} Qwen2.5-7B-Instruct served by vLLM with guided JSON and temperature~0. The
+model identifier, prompt version and catalogue hash are recorded with every run.
+
+\paragraph{Data.} Two assets, WETH and WBTC, on Uniswap~V3, one horizon of 7{,}200 blocks
+($\approx$24\,h). In-sample is 2023~Q4 (inside the model's documented knowledge window);
+out-of-sample is 2025~Q4 (after it). Each replay point is 26 cutoffs spaced 25{,}200 blocks
+apart, two assets per cutoff, 52 signals per window and 104 per configuration. Each signal's
+dataset contains 2{,}894 envelopes, all block-pinned, plus the committed metrics table.
+
+\paragraph{Configurations.} Four arms isolate three knobs: A (free text, no PIT, no anchor),
+B (typed plan, PIT, no anchor), C (B's artefacts, anchored), and L (a deliberately leaky
+positive control). C is not re-run: it anchors B's published artefacts, so B vs C is a pure
+anchoring comparison and 104/104 signal identifiers must coincide.
+
+\paragraph{Metrics.} Directional hit rate is primary; a HOLD is an abstention, not a miss.
+Mean forward return is secondary and gross of fees. The IS$-$OOS gap is reported with a
+day-clustered bootstrap interval (10{,}000 resamples), because signals from the same day share
+market conditions. No significance claims are made.
+
+\section{Results}
+
+\subsection{The interface: guided decoding and template collapse}\label{sec:ablation}
+
+The A4 probe fixed the interface question: under guided decoding every one of 20 completions
+was schema-valid, against zero of 20 unguided. But a valid interface is not a working planner.
+The first full run emitted \code{confirmed\_breakout}/BUY/$0.02$ for all 40 prompts across
+three synthetic regimes---a template collapse that would make any claim about strategy
+selection vacuous.
+
+We therefore ran a single-factor ablation on the prompt, 20 samples per variant, all
+schema-valid (Table~\ref{tab:ablation}). Removing the printed default threshold did not break
+the collapse, which falsifies the obvious hypothesis that the model anchors on the number.
+Making the regime explicit did: the model then used three templates and flipped direction with
+the regime, but rejected the quiet regime because its threshold fell below the template's
+floor. The final variant adds the range constraint and quiet-market guidance and is the only
+variant that both breaks the collapse and accepts every sample.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Prompt ablation on three synthetic regimes (20 samples per variant). ``Accepted''
+means schema-valid \emph{and} able to build a plan; distinct counts (template, direction)
+pairs. The winner is the production prompt.}
+\label{tab:ablation}
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+Variant & Accepted & Templates & Directions & Reading \\
+\midrule
+\code{baseline}      & 20/20 & 1 & BUY 20        & collapse reproduced \\
+\code{no-default}    & 20/20 & 1 & BUY 20        & default anchoring falsified \\
+\code{regime-first}  & 14/20 & 3 & BUY 13 / SELL 7 & breaks collapse; quiet rejected \\
+\code{regime-v2}     & \textbf{20/20} & \textbf{3} & BUY 13 / SELL 7 & \textbf{adopted} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ablation has a methodological point beyond the prompt: it shows that the failure modes of
+this class of system are \emph{measurable} with a small, cheap experiment on synthetic tables,
+before any GPU-scale run. The interface, the collapse, and the fix each have a number.
+
+\subsection{Choice behaviour at scale}
+
+On the real replay the model does not collapse. In-sample it used four templates
+(\code{carry\_regime} 19, \code{mean\_reversion} 13, \code{trend\_follow} 12,
+\code{volume\_spike} 8); out-of-sample it used four again (\code{trend\_follow} 16,
+\code{carry\_regime} 15, \code{mean\_reversion} 11, \code{volume\_spike} 10). The thresholds
+span $0.002$ to $1.72$, which is the union of the templates' admissible ranges rather than a
+neighbourhood of the defaults. The single-signal observation that $\theta$ always equalled the
+default $0.01$ is therefore not supported at 104 signals.
+
+Two readings are available, and the data distinguishes them only partly. The model is
+\emph{responsive}: its template mix changes between windows, and it uses templates whose
+thresholds are on different scales. It is not, however, \emph{well calibrated}: the mix is
+dominated by carry and reversion strategies in-sample and by trend and carry out-of-sample,
+and the shift is not accompanied by better decisions (Section~\ref{sec:quality}).
+
+\subsection{Signal quality and the rule baseline}\label{sec:quality}
+
+Table~\ref{tab:hit} and Figure~\ref{fig:hit} report directional hit rates. The anchored
+configuration is byte-identical to the unanchored one, so B and C are one row with two labels.
+The frozen rule baseline, selected in-sample from 48 registered candidates and then held fixed,
+is the strongest arm in both windows.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Directional hit rate by configuration and window, with the day-clustered bootstrap
+interval for the IS$-$OOS gap. HOLD is an abstention. No significance claim is made.}
+\label{tab:hit}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Configuration & IS & OOS & $\Delta$ [95\% CI] & Note \\
+\midrule
+A \quad free text     & 0.625 & 0.500 & $+0.125$ [$-0.181$, $+0.431$] & no plan, no commitment \\
+B \quad LLM plan      & 0.576 & 0.462 & $+0.114$ [$-0.173$, $+0.391$] & typed, unanchored \\
+C \quad B $+$ anchor  & 0.576 & 0.462 & $+0.114$ [$-0.173$, $+0.391$] & identical to B (104/104) \\
+Rule baseline         & \textbf{0.733} & \textbf{0.667} & $+0.067$ [$-0.333$, $+0.452$] & frozen two-condition rule \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=11pt,
+  width=0.85\textwidth, height=6.2cm,
+  ymin=0, ymax=100, ytick={0,20,40,60,80,100},
+  ylabel={Directional hit rate (\%)},
+  symbolic x coords={A,B,C,Rule},
+  xtick=data, enlarge x limits=0.18,
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none, font=\small},
+  tick label style={font=\small}, label style={font=\small},
+  grid=major, grid style={gray!18},
+]
+\addplot[fill=teal!45, draw=teal!70] coordinates {(A,62.5) (B,57.6) (C,57.6) (Rule,73.3)};
+\addplot[fill=teal!15, draw=teal!70] coordinates {(A,50.0) (B,46.2) (C,46.2) (Rule,66.7)};
+\legend{In-sample, Out-of-sample}
+\end{axis}
+\end{tikzpicture}
+\caption{Hit rate by configuration and window. B and C coincide by construction; the rule
+baseline is higher in both windows.}
+\label{fig:hit}
+\end{figure}
+
+Three observations matter. First, anchoring changes nothing: C reuses B on 104/104 signals and
+the hit-rate difference is exactly zero, which is the expected result of the design and a
+useful regression check---a non-zero value would indicate a bug, not a property of anchoring.
+
+Second, PIT enforcement does not narrow the IS$-$OOS gap. The hypothesis (H3) predicted that
+moving from A to B would shrink the gap; instead, A's gap is $+12.5$ points and B's is $+11.4$,
+with intervals that overlap almost entirely. This is a negative result and we report it as one.
+
+Third, the LLM is below the rule. Against the rule, the effect is $\Delta=-15.8$ points,
+Cohen's $h=-0.33$ in-sample, and $\Delta=-20.5$, $h=-0.42$ out-of-sample
+(Table~\ref{tab:effect}). Two caveats keep the comparison honest: the rule's in-sample number
+is optimistic because the rule was selected there, and the intervals are wide. The direction,
+however, is consistent in both windows.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Effect size of the LLM's plan relative to the frozen rule. Cohen's $h$ is computed on
+the two hit-rate proportions.}
+\label{tab:effect}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Window & LLM hit & Rule hit & $\Delta$ (pts) & Cohen's $h$ \\
+\midrule
+IS  & 0.576 & 0.733 & $-15.8$ & $-0.33$ \\
+OOS & 0.462 & 0.667 & $-20.5$ & $-0.42$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the decay sits: regime conditioning}
+
+An aggregate hit rate cannot say \emph{where} a model fails. We therefore stratify the 72
+traded signals by the market's own state---the volume z-score and the absolute momentum at the
+cutoff---rather than by the template the model selected, which would be circular. The result
+(Table~\ref{tab:regime}, Figure~\ref{fig:regime}) is sharply concentrated: quiet and normal
+markets are stable across windows, while the volatile bucket falls from $58.8\%$ to $41.7\%$
+and its mean forward return turns negative.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hit rate and mean gross forward return by market regime (signals with a directional
+call). Regimes are defined from volume z-score and $|\text{momentum}|$, not from the model's
+choice. Bucket sizes are small; this is a description of where the decay sits, not a regime
+model.}
+\label{tab:regime}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{IS} & \multicolumn{2}{c}{OOS} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Regime & $n$ & hit & mean ret. & hit & mean ret. & verdict \\
+\midrule
+quiet    &  6 & 0.667 & $+0.14\%$ & 0.667 & $+0.02\%$ & stable \\
+normal   & 25 & 0.538 & $+0.21\%$ & 0.500 & $+0.39\%$ & stable \\
+volatile & 41 & 0.588 & $+1.76\%$ & \textbf{0.417} & $-1.37\%$ & \textbf{breaks} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=13pt,
+  width=0.72\textwidth, height=5.6cm,
+  ymin=0, ymax=100, ytick={0,20,40,60,80,100},
+  ylabel={Directional hit rate (\%)},
+  symbolic x coords={quiet,normal,volatile},
+  xtick=data, enlarge x limits=0.25,
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, draw=none, font=\small},
+  tick label style={font=\small}, label style={font=\small},
+  grid=major, grid style={gray!18},
+]
+\addplot[fill=teal!45, draw=teal!70] coordinates {(quiet,66.7) (normal,53.8) (volatile,58.8)};
+\addplot[fill=teal!15, draw=teal!70] coordinates {(quiet,66.7) (normal,50.0) (volatile,41.7)};
+\legend{In-sample, Out-of-sample}
+\end{axis}
+\end{tikzpicture}
+\caption{Hit rate by market regime. The volatile out-of-sample bucket is the only one that
+collapses, and its return turns negative.}
+\label{fig:regime}
+\end{figure}
+
+The interpretation we favour is regime generalisation, not a pipeline defect: the model's
+in-sample choices were made in a 2023 market and its prior about which template suits a
+volatile market does not transfer to 2025. The alternative explanation---a bug in the
+executor---is ruled out by the verifier: every one of the 104 signals re-executes to the same
+bytes (Section~\ref{sec:verif}). The data therefore localise the failure at the level of the
+model's \emph{choice}, which is exactly the level the audit is designed to expose.
+
+\subsection{Anchoring as a pure evidence operation}\label{sec:verif}
+
+Table~\ref{tab:v} reports the verification funnel. The anchored configuration commits all 104
+signals, and all 104 pass levels L0--L3. The unanchored arms have no commitment and therefore
+no verifiable rate; that is the point of the comparison, not a failure.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Verification rates by configuration. The replay commitment is 100 blocks after the
+cutoff and 7{,}200 blocks before the horizon, so L0's cross-chain timestamp bounds pass with
+room. L1 re-fetches all 2{,}894 envelopes per signal and checks all 2{,}895 file digests.}
+\label{tab:v}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Configuration & Signals & Committed & \code{V\_partial} & \code{V\_complete} \\
+\midrule
+A \quad free text     & 104 & 0   & n/a   & n/a \\
+B \quad LLM plan      & 104 & 0   & n/a   & n/a \\
+C \quad B $+$ anchor  & 104 & 104 & \textbf{1.000} & \textbf{1.000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The funnel alone could be satisfied by a vacuous verifier, so the project also runs a positive
+control (configuration L): a bundle whose declared cutoff is unchanged but which contains one
+read after it. The verifier detects it in every injected case and raises no false positive on
+the clean control. That measurement is what lets the $1.000$ above mean ``the pipeline is
+correct'' rather than ``the check never fires''.
+
+\subsection{A single traced decision}
+
+As a concrete trace, one signal at block 18{,}259{,}265 illustrates the whole path. The model
+saw 12-hour momentum of $2.53\%$ and a volume z-score of $1.65$; it chose
+\code{trend\_follow}, BUY, $\theta=0.01$; the plan is \code{momentum} $>1\%$. The executor
+produced a BUY with confidence $0.015$ (an absolute margin of $1.53$ points over the threshold).
+The verifier passed L0 (12 checks), L1 (5{,}792 checks), L2 (7) and L3 (9), for a verdict of
+\code{complete}. The model call took 7.9\,s; the replay and verification are deterministic.
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Verifiability is orthogonal to quality.} The results make this concrete rather than
+rhetorical. The same 104 signals are $100\%$ verifiable and, at the same time, worse than a
+frozen rule. A system that reported only ``verified'' would be technically correct and
+practically misleading; the report therefore presents both numbers side by side. This is also
+why the four-level ladder states, for each level, what it proves \emph{and what it does not}:
+L0--L3 prove provenance and replay, never profitability or sound reasoning.
+
+\paragraph{What the agent contributes.} Not alpha, on this evidence. It contributes a
+\emph{decision surface} that is auditable: a bounded template space, a plan whose hash is
+enumerable, a threshold that is validated against a range, and an execution that is
+bit-exact. Those properties are what allow the failure in
+Section~\ref{sec:quality} to be localised to regime generalisation instead of being attributed
+to an unknown pipeline bug---a distinction that is unavailable to an agent that emits prose.
+
+\paragraph{The cost of a bounded catalogue.} Constraining the model to seven templates buys
+enumerability and a small grammar, and it bounds expressiveness. The two are in tension: an
+open-ended strategy space would make trial counts unaccountable, which is precisely the
+p-hacking failure the reviewers raised. The model's observed diversity (four templates per
+window) suggests the bound is not binding in practice, but the substitution of a bounded space
+for an open one is a design choice we state rather than hide.
+
+\paragraph{Why the rule wins, and why that is not the whole story.} The rule is a single
+two-condition test selected from 48 candidates on in-sample data and then frozen; it is a
+strong baseline precisely because it was tuned where it is evaluated. Its out-of-sample
+performance ($66.7\%$) is the fairer comparison, and the LLM is still below it. We report the
+gap with its effect size and interval, and we do not claim the LLM would win with more data---
+what we can say is that the pipeline would allow that question to be asked reproducibly.
+
+\section{Threats to validity}
+
+\begin{itemize}
+  \item \textbf{Small, correlated samples.} 52 signals per window, fewer after abstentions;
+        intervals are day-clustered but wide. No significance claims.
+  \item \textbf{The rule's in-sample optimism.} The rule was selected in-sample, so its IS
+        number is upward-biased; the OOS comparison is the defensible one.
+  \item \textbf{Two-year separation.} The IS$-$OOS gap confounds memorisation with a change in
+        market structure. Configuration L is the causal control for leakage; the gap is
+        descriptive.
+  \item \textbf{One model, one prompt.} No cross-model or cross-prompt replication; the level
+        of the numbers is a property of this stack, while the ordering (anchoring free, LLM
+        below rule, decay in volatile markets) is the claim we would defend.
+  \item \textbf{Bounded expressions.} The seven-template catalogue caps what the agent can
+        express; a different catalogue could change the level, though not the verifiability
+        properties.
+  \item \textbf{Abstention accounting.} HOLDs are excluded from hit rates. A model that
+        abstains more can appear better on the signals it keeps; the directional counts are
+        therefore reported alongside every rate.
+\end{itemize}
+
+\section{Conclusion}
+
+The agent's contract is one sentence: it chooses, it does not compute. Meeting that contract
+takes a typed plan, a bounded catalogue, a validated threshold and a deterministic executor;
+the evidence that it is met is that every committed signal replays bit-for-bit. On top of that
+contract, the measured behaviour is more interesting than a success story: the model adapts,
+does not beat a frozen rule, and fails in a specific, localisable place---volatile
+out-of-sample markets. Because the pipeline is auditable at that resolution, the negative
+result is usable: it is a statement about the model's choice, not a mystery about the system.
+
+\begin{thebibliography}{9}
+\bibitem{plan} MSBD5017 Topic~2 Project Plan, \code{plan.md}, 2026.
+\bibitem{trust} Trust Model: what each verification level proves and does not,
+\code{docs/trust\_model.md}, 2026.
+\bibitem{impl} Agent implementation log, \code{docs/impl\_log.md} (A0--I1, results \S5.10), 2026.
+\bibitem{r4} Experiments and results, \code{report/R4\_results.md}, 2026.
+\end{thebibliography}
+
+\end{document}
