@@ -35,10 +35,12 @@ contracts/broadcast/**/*.lock
 .idea/
 
 # Presentation materials (kept locally, not committed)
-docs/agent_track_deck.html
-docs/agent_slides_2min.md
+docs/agent_deck_1min.html
+docs/agent_slides_1min.md
 docs/verification_slides_2min.md
 docs/interim_report_3min.md
 docs/interim_report_qa.md
 docs/explain_in_plain_words.md
-handover/05_presentation/
+
+# Report sources are kept local (not committed)
+report/*.tex
