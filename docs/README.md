@@ -1,18 +1,7 @@
 # docs/ — index
 
-Nineteen documents, four groups. The root [`README`](../README.md) points here for
+Thirteen documents, three groups. The root [`README`](../README.md) points here for
 "which document says what"; this page lists everything in `docs/`.
-
-## Presentation & scripts
-
-| file | what | owner |
-|---|---|---|
-| [`agent_track_deck.html`](agent_track_deck.html) | 5-slide agent deck (white, Arial, no network deps); results page has config + regime charts | Ye Chuan |
-| [`agent_slides_2min.md`](agent_slides_2min.md) | the 2-minute agent script (per-slide + clean read-aloud + backup facts) | Ye Chuan |
-| [`verification_slides_2min.md`](verification_slides_2min.md) | the 2-minute verification script | Zhang Pei |
-| [`interim_report_3min.md`](interim_report_3min.md) | the interim 3-minute team script (EN + 中文) | Ye Chuan |
-| [`interim_report_qa.md`](interim_report_qa.md) | Q&A answer bank for the interim | Ye Chuan |
-| [`explain_in_plain_words.md`](explain_in_plain_words.md) | the whole project in plain words | Ye Chuan |
 
 ## Handover & acceptance
 

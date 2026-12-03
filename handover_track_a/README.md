@@ -15,7 +15,6 @@
 | 2 | [`02_track_a_engineering.md`](02_track_a_engineering.md) | What Track A built, code map, how to run it | 15 min |
 | 3 | [`03_results.md`](03_results.md) | Every measured number, and what it does not prove | 10 min |
 | 4 | [`04_glossary.md`](04_glossary.md) | Terms used everywhere (PIT, envelope, L0–L3, config A/B/C/L) | 5 min |
-| 5 | [`05_presentation/`](05_presentation/) | The 2-minute agent deck, script, Q&A, plain-words explainer | as needed |
 | 6 | [`06_artifacts/`](06_artifacts/) | Raw result tables and one fully traced example run | reference |
 
 If you only have five minutes: read this README and `03_results.md`.
