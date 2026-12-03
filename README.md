@@ -18,25 +18,7 @@ an agent knew what it knew, so the signal cannot be trusted.
 
 **The answer.** Five locks, in order:
 
-```mermaid
-flowchart LR
-    subgraph data["① data · point-in-time"]
-        RPC["archive RPC"] --> ENV["DataEnvelope<br/>block + hash"]
-        ENV --> ROOT["manifest<br/>dataset_root"]
-    end
-    subgraph agent["② agent · deterministic"]
-        ROOT --> TBL["MetricsTable"]
-        TBL --> LLM["LLM planner<br/>template + direction + θ"]
-        LLM --> PLAN["typed SignalPlan"]
-        PLAN --> EXEC["pure executor"]
-    end
-    subgraph verify["③ verification · on-chain"]
-        EXEC --> SIG["signal + hashes"]
-        SIG --> LED["SignalLedger<br/>(Sepolia)"]
-        LED --> VER["L0–L3 verifier"]
-    end
-    VER -.->|"re-fetch on a 2nd RPC"| ENV
-```
+<p align="center"><img src="docs/diagrams/pipeline.svg" alt="data → agent → verification pipeline" width="900"/></p>
 
 1. **Point-in-time data** — every read is pinned to a block and its hash; reads past the cutoff are
    refused and journaled.
@@ -124,14 +106,7 @@ result.
 The model does not pick one fixed rule — it chose four different templates in each window, which
 is direct evidence that it adapts to the market rather than replaying a preset strategy:
 
-```mermaid
-pie showData
-    title LLM template choices, in-sample (52 signals)
-    "carry_regime" : 19
-    "mean_reversion" : 13
-    "trend_follow" : 12
-    "volume_spike" : 8
-```
+<p align="center"><img src="docs/diagrams/template_pie.svg" alt="LLM template choices" width="460"/></p>
 
 All returns are paper, gross of fees; effect sizes with bootstrap intervals, no significance
 claims. The full numbers and their caveats are in `report/R4_results.md` and `docs/impl_log.md` §5.10.
