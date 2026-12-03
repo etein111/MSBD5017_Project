@@ -45,7 +45,7 @@ class DatasetManifest(BaseModel):
     storage: str = Field(..., min_length=1, description="ipfs://... or https://...")
 
     @model_validator(mode="after")
-    def _check_bounds(self) -> "DatasetManifest":
+    def _check_bounds(self) -> DatasetManifest:
         if self.start_block > self.end_block:
             raise ValueError("start_block must be <= end_block")
         if self.end_block > self.cutoff_block:
@@ -72,7 +72,7 @@ class DatasetManifest(BaseModel):
     def computed_root(self) -> str:
         return dataset_root(f.model_dump(mode="json") for f in self.files)
 
-    def verify_root(self) -> "DatasetManifest":
+    def verify_root(self) -> DatasetManifest:
         """Raise if ``dataset_root`` does not match the file list."""
         actual = self.computed_root()
         if actual != self.dataset_root:

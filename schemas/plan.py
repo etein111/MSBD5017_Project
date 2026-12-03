@@ -24,7 +24,7 @@ import re
 import uuid
 from decimal import Decimal, InvalidOperation
 from enum import Enum
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -62,7 +62,9 @@ ID_PATTERN = re.compile(r"^[ft][0-9]{1,2}$")
 DECIMAL_PATTERN = re.compile(r"^-?[0-9]+(\.[0-9]+)?$")
 
 
-class Direction(str, Enum):
+#: ``(str, Enum)`` rather than ``StrEnum`` on purpose: ``str(Direction.BUY)``
+#: stays ``"Direction.BUY"``, which downstream code and older callers rely on.
+class Direction(str, Enum):  # noqa: UP042
     BUY = "BUY"
     SELL = "SELL"
     HOLD = "HOLD"
@@ -129,7 +131,7 @@ class RatioTransform(BaseModel):
 #: merely rejected. This is the one place where "fix the schema, not the prompt"
 #: actually works, because the constraint is structural.
 Transform = Annotated[
-    Union[WindowTransform, PeriodTransform, RatioTransform],
+    WindowTransform | PeriodTransform | RatioTransform,
     Field(discriminator="op"),
 ]
 
@@ -139,7 +141,7 @@ class Condition(BaseModel):
 
     lhs: str = Field(..., min_length=2)
     op: COMPARATORS
-    rhs: Union[int, str] = Field(
+    rhs: int | str = Field(
         ...,
         description=(
             "integer, decimal literal as a string (e.g. \"1.5\"), "
@@ -208,7 +210,7 @@ class SignalPlan(BaseModel):
     # ------------------------------------------------------------- structural
 
     @model_validator(mode="after")
-    def _check_dag(self) -> "SignalPlan":
+    def _check_dag(self) -> SignalPlan:
         seen: set[str] = set()
         for feature in self.features:
             if feature.id in seen:

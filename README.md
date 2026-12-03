@@ -138,6 +138,7 @@ Foundry is only needed for the Solidity tests; the Python suite does not depend 
 | the index of every document in `docs/` | [`docs/README.md`](docs/README.md) |
 | to reproduce a signal as a third party | [`docs/reproduction.md`](docs/reproduction.md) |
 | the Sepolia deployment record | [`docs/sepolia_deployment.md`](docs/sepolia_deployment.md) |
+| a curated reading path for someone new to the project | [`handover/README.md`](handover/README.md) |
 | the completion ledger (who did what, with evidence) | [`docs/remaining_todo.md`](docs/remaining_todo.md) |
 | the contract's operator manual | [`contracts/README.md`](contracts/README.md) |
 

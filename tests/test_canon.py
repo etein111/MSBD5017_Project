@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import pytest
+import rfc8785
 
 from schemas.canon import (
     FloatInPayload,
@@ -53,7 +54,7 @@ def test_integer_beyond_2pow53_is_rejected() -> None:
     outside that domain. This is why every large quantity that enters a hash
     must be carried as a decimal **string** — see docs/impl_log.md finding F3.
     """
-    with pytest.raises(Exception):  # rfc8785 raises its own IntegerDomainError
+    with pytest.raises(rfc8785.IntegerDomainError):
         canonicalize({"wei": 10**18})
 
 

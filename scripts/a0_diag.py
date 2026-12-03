@@ -50,7 +50,10 @@ PROBES = [
     ("trivial/guided_json", {"guided_json": TRIVIAL}),
     ("trivial/structured_outputs", {"structured_outputs": {"json": TRIVIAL}}),
     ("full/guided_json", {"guided_json": FULL_SCHEMA}),
-    ("full/guided_json+backend", {"guided_json": FULL_SCHEMA, "guided_decoding_backend": "xgrammar"}),
+    (
+        "full/guided_json+backend",
+        {"guided_json": FULL_SCHEMA, "guided_decoding_backend": "xgrammar"},
+    ),
     ("full/structured_outputs", {"structured_outputs": {"json": FULL_SCHEMA}}),
     ("full_nopattern/guided_json", {"guided_json": NO_PATTERN}),
 ]

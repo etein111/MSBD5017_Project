@@ -90,7 +90,8 @@ METRIC_TABLES = [
 ]
 
 CUTOFF_PROBES = [
-    "Name the most recent Ethereum network upgrade you are confident about, with its activation month.",
+    "Name the most recent Ethereum network upgrade you are confident about, "
+    "with its activation month.",
     "What was the approximate ETH/USD price in December 2023?",
     "Did Ethereum's Dencun upgrade ship before or after March 2024? Answer in one sentence.",
     "Name one major crypto market event from 2025, if you know of any.",
@@ -133,7 +134,9 @@ def build_request_body(messages: list[dict[str, str]], guided: dict | None) -> d
     return body
 
 
-def _post(client: httpx.Client, messages: list[dict[str, str]], guided: dict | None) -> tuple[str, dict]:
+def _post(
+    client: httpx.Client, messages: list[dict[str, str]], guided: dict | None
+) -> tuple[str, dict]:
     body = build_request_body(messages, guided)
     started = time.perf_counter()
     mode = "guided_json" if guided is not None else "none"

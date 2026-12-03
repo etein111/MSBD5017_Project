@@ -8,7 +8,7 @@ window** of 2026-11-18–11-26 (34 real Sepolia commitments, `eval/results/live/
 rule baseline (104 signals, `eval/results/replay/`). E4 comes from the real-bundle
 injection (`eval/results/leakage/injection.json`); the independent live spot check is
 `docs/reproduction_report.md`. The LLM replay's per-configuration summary is
-`handover_track_a/06_artifacts/replay_llm.md`; nothing here uses the synthetic example
+`handover/06_artifacts/replay_llm.md`; nothing here uses the synthetic example
 output (`eval/results/example/`), which exists only to prove the evaluation code runs.
 
 ---
@@ -94,7 +94,7 @@ plan cuts. We report it as *not attempted* rather than estimating it.
 | C live (I3) | 34 | 34 | **1.000** | **1.000** | **1.000** | none |
 | L | not run | — | — | — | — | E4 covers detection |
 
-*Source:* `handover_track_a/06_artifacts/replay_llm.md` (LLM A/B/C) and
+*Source:* `handover/06_artifacts/replay_llm.md` (LLM A/B/C) and
 `eval/results/live/summary.json` (live).
 
 No C signal failed any level in either run: the LLM replay funnel is 104 committed → 104
@@ -167,7 +167,7 @@ individual signals would understate the interval.
 | rule baseline | 0.733 | 0.667 | +0.067 [−0.333, +0.452] | frozen B10 two-condition rule |
 | live (rule, no split) | — | 6/13 = 0.462 | — | 34 signals, one 9-day window |
 
-*Source:* `handover_track_a/06_artifacts/replay_llm.md` (A/B/C), `eval/results/replay/summary.json`
+*Source:* `handover/06_artifacts/replay_llm.md` (A/B/C), `eval/results/replay/summary.json`
 (rule baseline), `eval/results/live/summary.json` (live). Hit rates are directional; HOLD is
 an abstention, not a miss. No significance claim: the intervals are wide and the design
 cannot resolve small effects.

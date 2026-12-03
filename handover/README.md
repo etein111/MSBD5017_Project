@@ -1,7 +1,7 @@
-# Handover — Track A (Agent & Deterministic Pipeline)
+# Handover — Agent & Deterministic Pipeline
 
 **Project:** MSBD5017 Topic 2 — *Blockchain-Native AI Research Agent for On-Chain Crypto Quantitative Analysis*
-**Owner of this material:** Ye Chuan (Track A)
+**Owner of this material:** Ye Chuan
 **Date:** 2026-11-26
 **Audience:** a colleague who has not worked on this project before.
 
@@ -12,7 +12,7 @@
 | # | File | What you get | Time |
 |---|---|---|---|
 | 1 | [`01_project_background.md`](01_project_background.md) | The problem, the idea, the experiment design | 10 min |
-| 2 | [`02_track_a_engineering.md`](02_track_a_engineering.md) | What Track A built, code map, how to run it | 15 min |
+| 2 | [`02_agent_engineering.md`](02_agent_engineering.md) | What Track A built, code map, how to run it | 15 min |
 | 3 | [`03_results.md`](03_results.md) | Every measured number, and what it does not prove | 10 min |
 | 4 | [`04_glossary.md`](04_glossary.md) | Terms used everywhere (PIT, envelope, L0–L3, config A/B/C/L) | 5 min |
 | 6 | [`06_artifacts/`](06_artifacts/) | Raw result tables and one fully traced example run | reference |
@@ -83,7 +83,7 @@ verdict for C (expected `complete`). Then:
 ```
 
 **2. One traced real run** (needs the published dataset, a GPU, and a vLLM
-server — see `02_track_a_engineering.md` §5):
+server — see `02_agent_engineering.md` §5):
 
 ```bash
 .venv/bin/python scripts/i1_gpu_demo.py --dataset <dataset dir> --out runs/traced \

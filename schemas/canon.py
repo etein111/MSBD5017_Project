@@ -23,7 +23,8 @@ it is computed on-chain by `SignalLedger.sol`.
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Iterable, Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 import rfc8785
 from Crypto.Hash import keccak

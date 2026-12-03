@@ -12,7 +12,7 @@ is exactly the non-determinism this project is trying to eliminate.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -49,7 +49,7 @@ class SignalRecord(BaseModel):
     executor_version: str = Field(..., min_length=1)
 
     @model_validator(mode="after")
-    def _check_pit_and_id(self) -> "SignalRecord":
+    def _check_pit_and_id(self) -> SignalRecord:
         if self.entry_block < self.cutoff_block:
             raise ValueError("entry_block must be >= cutoff_block (no trading on unseen data)")
         expected = self.expected_signal_id()

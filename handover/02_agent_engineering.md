@@ -1,8 +1,8 @@
-# 02 · Track A engineering
+# 02 · the agent engineering
 
-Everything in this file is Track A (agent + deterministic pipeline + orchestration).
+Everything in this file is the agent (agent + deterministic pipeline + orchestration).
 Track B owns data acquisition and datasets; Track C owns the contract and the
-verifier. Track A *consumes* both.
+verifier. the agent *consumes* both.
 
 ## 1. Interfaces (frozen; change only with a schema version bump)
 
