@@ -12,7 +12,7 @@ This handoff covers Track B (B1–B10), the I3 Sepolia paper-trading run, and re
 | Repeat or inspect the Sepolia run | [Sepolia handoff, daily log, and runbook](sepolia_handoff.md) |
 | Find the actual deployment and commitment transactions | [Sepolia deployment record](sepolia_deployment.md) and [published live bundles](https://github.com/arianaxinjie/msbd5017-data/tree/main/live) |
 | Cite the final I3 results | [Final live results](../eval/results/live/table.md), [per-signal summary](../eval/results/live/summary.json), and [outcome prices](../eval/results/live/prices.json) |
-| Find the report write-ups | [R2 Related Work](../report/R2_related_work.md), [R3 Trust Model](../report/R3_trust_model.md), and the [earlier working draft](report_r2_r3_draft.md) |
+| Find the report write-ups | [R2 Related Work](../report/R2_related_work.md), [R3 Trust Model](../report/R3_trust_model.md) |
 
 ## Track B deliverables
 

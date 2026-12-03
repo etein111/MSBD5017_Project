@@ -1,31 +1,12 @@
-# 剩余待办与分工（2026-11-15 快照）
+# 项目收尾状态 · 交付总账
 
-> **2026-11-28 更新：LLM 全窗口回放已完成（A/B/C 各 104，`impl_log.md` §5.10、
-> `handover_track_a/06_artifacts/replay_llm.md`）。张沛已据此把 R1/R4 改成最终数字
-> （H3 不支持、LLM 低于规则基线、regime/effect size 已进 R4），并按改进方向 1 在每份
-> 验证报告头加了「完整性 ≠ 策略质量」声明。张沛剩余见 §2 第 1、8 行与 §7（Etherscan
-> 源码验证缺 key；方向 4 的 eval 代码可补；C10/L2 可砍）。**
-
-> **2026-11-26 final update (I3).** The run ended on 26 November after nine days with 34 Sepolia commitments (trials 1–34), above the target of 24. The remaining two planned days would have added eight signals using the same assets and rules. All 34 passed verification. Their horizons had all finalized by 27 November, and the final table records six hits among 13 directional signals.
-
-> **2026-11-26 earlier update (I3).** The count reached 34 and all commitments passed verification. A mined transaction had a receipt before the RPC could serve its block header, so I rebuilt the missing local record and added a retry. A WBTC BUY signal passed on its fourth verification attempt after provider, hosting, and local network failures. The plan at the time was still to reach 42 commitments on 28 November. The final update above records the actual stopping point.
-
-> **2026-11-25 update (I3).** All 30 commitments through day 8 reached complete. Both WBTC manifest downloads initially failed and succeeded on retry. The planned end was then 28 November with 42 commitments.
-
-> **2026-11-24 update (I3).** The count reached 26, above the target of 24. All passed verification. GitHub raw returned HTTP 503, so I verified the four daily bundles from a local checkout at the published commit SHA. The plan at the time was to run through 28 November, with the last horizons ending before the 29 November deadline. See `sepolia_handoff.md` §8.2f.
-
-> **2026-11-18 update (I3).** The first WETH and WBTC commitments (trials 1 and 2) were posted to the live Sepolia ledger. Their bundles were published under `msbd5017-data/live/2026-11-18/`. From 19 November, the schedule was four signals per day. See `sepolia_handoff.md` §8.
-
-> **2026-11-17 晚更新：** C3 已部署（张歆洁代跑，张沛复核链上参数），I1 已合入 main，
-> I2 全量回放（B/C 各 104）已完成，E4 已用真数据完成，C7 混合模式与干净环境复现已跑通。
-> 下面的快照保留 11-15 的条目编号，逐行状态见 §2 与 §4。
-
-> 对照 `plan.md` §E.3 任务表与 `origin/main`（`949f585`）核对得出。
-> 本文件只列**还没做完的事**、**谁负责**、**卡在谁身上**。实现细节在
-> `docs/impl_log.md`（A 线）与 `docs/track_c_handover.md`（C 线）。
-> 状态：✅ 完成 ｜ 🟡 部分完成 ｜ ⬜ 未开始 ｜ ⛔ 阻塞
-
----
+> **项目已收尾（2026-11-29 截止）。** 三线代码全部合入 main；I3 实盘 11-18 至 11-26 共 34 个
+> Sepolia 承诺、全部 `complete`；I2 全量回放（rule + LLM 各 A/B/C 104 信号）；R1–R5 定稿。
+> 本文件已从「剩余待办」转为**完成状态总账**，逐任务状态、责任人与证据见下。
+>
+> 关键结论：LLM 命中 IS 57.6% / OOS 46.2%（软肋在 volatile regime）；C 复用 B 104/104、
+> `V_complete=1.000`；H3 不成立；I3 34 承诺、6/13 方向命中。详见 `impl_log.md` §5.10、
+> `report/R4_results.md`、`sepolia_handoff.md`。
 
 ## 0. 一句话现状
 
@@ -34,16 +15,19 @@
 目前没有硬阻塞；C3 的最后一项 Etherscan 源码验证已于 11-28 通过。**I3 实盘 11-18 已开始**，首笔 2 个信号已上链并端到端验证为
 `complete`；之后每天 4 个信号，**11-26 结束，共 34 个**。逐行状态见 §2 与 §4。
 
-## 1. 时间点（今天 11-15）
+## 1. 项目时间线
 
-| 日期 | 事项 | 风险 |
-|---|---|---|
-| **11-16** | 实盘必须开始（否则 2 周窗口装不下 11-29 截止） | ⚠️ 只剩 1 天，前置是 Sepolia 部署 |
-| 11-18 | 检查点：A1 拒绝越界、B3 manifest 可重建、C5 能验 L0/L1 | 均已完成 |
-| 11-24 | 功能冻结：之后只修 bug 与写报告 | I2 必须在 11-24 前跑出第一版 |
-| 11-29 | 截止 | — |
+| 日期 | 里程碑 |
+|---|---|
+| 11-15 | B7 数据集发布、I1 编排器完成、rule 回放 B/C 各 104 |
+| 11-17 | Sepolia 两份合约部署、I2 回放、C7 复现、E4 泄漏注入 |
+| 11-18 | I3 实盘开始（首笔 2 信号上链） |
+| 11-24 | 功能冻结 |
+| 11-26 | LLM 全窗口 A/B/C 各 104、I3 达 34 承诺 |
+| 11-28 | Etherscan 源码验证通过、R1/R4 最终数字、方向 1+4 |
+| 11-29 | 截止 |
 
-## 2. 待办总表（按人）
+## 2. 完成状态总表（按人）
 
 ### 叶川（Track A · I1 · R5）
 
@@ -76,7 +60,7 @@ See the [English handoff](track_b_handoff.md) for implementation links, reproduc
 |---|---|---|
 | 11–15 November | Built the Track B historical data pipeline, including resumable backfill, manifests, PIT validation, cross-provider checks, quality reports, and the data dictionary. All 50 sampled records agreed across providers. | [Backfill](b1_backfill.md), [acceptance checks](track_b_acceptance.md), [data dictionary](data_dictionary.md) |
 | 15 November | Published the two B7 archives and verified that the public downloads reproduced the original roots. Built point-in-time replay inputs and selected a rule combination from 48 registered candidates, using only the in-sample data before freezing the rule. | [Data release](https://github.com/arianaxinjie/msbd5017-data/releases/tag/data-v1), [frozen rule](../agent/baselines/rule_combo_v1.json) |
-| 15 November | Drafted R2 and R3 and prepared the original Track B handoff. Track B merged into main at 4b8bd4b. | [Original report draft](report_r2_r3_draft.md), [updated handoff](track_b_handoff.md) |
+| 15 November | Drafted R2 and R3 and prepared the original Track B handoff. Track B merged into main at 4b8bd4b. | [updated handoff](track_b_handoff.md) |
 | 16 November | Added the metrics table to live `files[]`, checked the Aave borrow-rate scale, and diagnosed the roughly 54% WETH liquidity-depth fall as an active price range effect. | ebcadfd, a9610f5, [quality findings](track_b_acceptance.md) |
 | 17 November | Broadcast both Sepolia ledger deployments. Implemented `CastSubmitter` and `commit_live.py`, with an end-to-end test against a real contract on Anvil. Found the cross-chain block-number comparison issue and handed it over for review. | [Deployment record](sepolia_deployment.md), [submitter code](../verifier/submitter.py), [tests](../tests/test_submitter.py) |
 | 18 November | Published and committed the first WETH and WBTC bundles at URLs pinned to a Git commit. Both commitments reached complete with all 2,896 envelopes checked. Corrected the verifier CLI handling of HTTPS bundle URLs and added the SELL rule for subsequent days. | d4e3a12, e66e1c2, [I3 log](sepolia_handoff.md) |
@@ -164,7 +148,7 @@ verdict `complete`）。以下是**从产物里实际读出来的**问题，按�
 **结论：** 阻断 I2 的 #1–#3 已修；#4–#6 中 #5/#6 已于 11-17 由张沛修复/验证，#4 的链上部分 I3 用不到（实盘不调用模型），见上。
 
 
-## 7. 可选扩展（时间有余再做，不阻塞交付）
+## 7. 未做的可选扩展
 
 | 事项 | 归属 | 说明 |
 |---|---|---|

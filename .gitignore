@@ -27,3 +27,6 @@ _upload/
 contracts/broadcast/**/dry-run/
 contracts/broadcast/**/run-latest.json
 contracts/broadcast/**/*.lock
+
+# Local presentation artifacts (not source)
+*.pptx
