@@ -30,3 +30,6 @@ contracts/broadcast/**/*.lock
 
 # Local presentation artifacts (not source)
 *.pptx
+
+# Local IDE config
+.idea/
