@@ -48,7 +48,7 @@ Replay-mode settlement, live data (what I5 does before Sepolia exists):
 
 ```bash
 # 1. turn an I1 replay run into a third-party input set
-python scripts/c7_prepare.py --runs runs/replay-final --out runs/c7 --window is
+python scripts/tooling/c7_prepare.py --runs runs/replay-final --out runs/c7 --window is
 
 # 2. verify against two live mainnet providers, settlement from the recording
 python -m verifier.cli reproduce \
@@ -94,7 +94,7 @@ signal and is labelled `sampled: true`.
 **`--bundle` layouts.** Either one bundle (a `manifest.json` at its top) or a directory
 whose subdirectories are named by `signal_id`. A run directory that keeps its own
 run-ids can publish a `bundle-index.json` mapping `signal_id -> relative directory`;
-`scripts/c7_prepare.py` writes one. Paths in the index are resolved inside the published
+`scripts/tooling/c7_prepare.py` writes one. Paths in the index are resolved inside the published
 root, so an index cannot point outside the dataset.
 
 **A second provider that cannot serve `eth_getLogs`.** Public archive endpoints differ in

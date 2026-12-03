@@ -272,7 +272,7 @@ def test_rejects_non_address():
 def test_live_daily_output_commits_end_to_end(anvil, monkeypatch, tmp_path):
     """A real ``live_daily`` run directory, committed by ``commit_live`` to anvil."""
     from data import fetcher
-    from scripts import commit_live, live_daily
+    from scripts.live import commit_live, live_daily
     from tests.test_live_daily import LATEST, FakeChain
 
     monkeypatch.setattr(fetcher, "urlopen", FakeChain())

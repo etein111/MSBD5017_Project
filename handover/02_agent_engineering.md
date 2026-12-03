@@ -55,7 +55,7 @@ Two structural rules:
 |---|---|---|
 | `RuleSource` | `agent/orchestrator.py` | a frozen two-condition rule selected on IS (48 candidates) |
 | `LLMSource` | `agent/orchestrator.py` | a typed profile (B/C/L) from `agent/profiles` |
-| `ReuseSource` | `scripts/i1_replay_all.py` | config C: returns B's plan **and record** unchanged |
+| `ReuseSource` | `scripts/pipeline/i1_replay_all.py` | config C: returns B's plan **and record** unchanged |
 
 All three return a `PlannedSignal`; nothing downstream knows which ran.
 
@@ -89,37 +89,37 @@ the plan triggers.
 
 | Script | Purpose | Needs |
 |---|---|---|
-| `scripts/i1_demo.py` | synthetic A/B/C demo + real verifier | CPU only |
-| `scripts/i1_gpu_demo.py` | one real run, every step traced | GPU + vLLM + a dataset |
-| `scripts/i1_replay_all.py` | every cutoff × asset in one process; `--reuse-b` for C | CPU (rule) or GPU (LLM) |
-| `scripts/i1_replay_a.py` | config A (free text) over a window | GPU + vLLM |
-| `scripts/i1_replay_from_dataset.py` | cut a B9 replay point from a published B3 dataset; computes the forward return | CPU |
-| `scripts/i1_fetch_real.py` | fallback: fetch a recent window from a public archive RPC | CPU + network |
-| `scripts/agent_tune.py` | agent loop: model proposes parameters, evaluated over IS | GPU + vLLM |
+| `scripts/pipeline/i1_demo.py` | synthetic A/B/C demo + real verifier | CPU only |
+| `scripts/pipeline/i1_gpu_demo.py` | one real run, every step traced | GPU + vLLM + a dataset |
+| `scripts/pipeline/i1_replay_all.py` | every cutoff × asset in one process; `--reuse-b` for C | CPU (rule) or GPU (LLM) |
+| `scripts/pipeline/i1_replay_a.py` | config A (free text) over a window | GPU + vLLM |
+| `scripts/pipeline/i1_replay_from_dataset.py` | cut a B9 replay point from a published B3 dataset; computes the forward return | CPU |
+| `scripts/pipeline/i1_fetch_real.py` | fallback: fetch a recent window from a public archive RPC | CPU + network |
+| `scripts/pipeline/agent_tune.py` | agent loop: model proposes parameters, evaluated over IS | GPU + vLLM |
 | `scripts/preflight.py` | CPU checks before any GPU spend | CPU |
 | `agent/cli.py` | `plan-to-code`, `execute` | CPU |
 
-Slurm jobs: `scripts/i1_gpu.slurm` (single traced run), `scripts/i1_llm_replay.slurm`
-(full-window LLM replay), `scripts/i1_a_tune.slurm` (A + tuning), `scripts/i1_tune.slurm`
+Slurm jobs: `scripts/slurm/i1_gpu.slurm` (single traced run), `scripts/slurm/i1_llm_replay.slurm`
+(full-window LLM replay), `scripts/slurm/i1_a_tune.slurm` (A + tuning), `scripts/slurm/i1_tune.slurm`
 (tuning only). All assume the SuperPOD layout described in §7.
 
 ### Typical commands
 
 ```bash
 # 1) Build a replay point from a published dataset (CPU)
-python scripts/i1_replay_from_dataset.py \
+python scripts/pipeline/i1_replay_from_dataset.py \
   --dataset runs/b1/is-dataset-v1 --window is --asset WETH --index 0 --out runs/one
 
 # 2) Full-window rule replay (CPU), then anchor C from B
-python scripts/i1_replay_all.py --dataset runs/b1/is-dataset-v1 --window is \
+python scripts/pipeline/i1_replay_all.py --dataset runs/b1/is-dataset-v1 --window is \
   --config B --source rule --out runs/replay
-python scripts/i1_replay_all.py --reuse-b runs/replay --window is --out runs/replay
+python scripts/pipeline/i1_replay_all.py --reuse-b runs/replay --window is --out runs/replay
 
 # 3) Evaluate
 python -m eval.replay --runs runs/replay --out runs/replay/eval
 
 # 4) Full-window LLM replay (GPU; see the slurm job for the vLLM setup)
-sbatch scripts/i1_llm_replay.slurm
+sbatch scripts/slurm/i1_llm_replay.slurm
 
 # 5) Render a plan as readable code / execute it
 python -m agent.cli plan-to-code plan.json

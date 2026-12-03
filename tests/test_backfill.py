@@ -12,7 +12,7 @@ import pytest
 
 from agent.tools.errors import PITViolation
 from data import fetcher
-from scripts import backfill
+from scripts.datasets import backfill
 
 
 @pytest.mark.parametrize("failure", [308, 408, 429, ssl.SSLError, IncompleteRead])

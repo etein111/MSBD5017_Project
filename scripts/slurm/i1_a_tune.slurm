@@ -1,23 +1,27 @@
 #!/bin/bash
-#SBATCH --job-name=i1-tune
+#SBATCH --job-name=i1-a-and-tune
 #SBATCH --partition=normal
 #SBATCH --account=mscbdtspod2026
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --gpus=1
-#SBATCH --time=00:40:00
-#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/i1_tune_%j.out
+#SBATCH --time=01:00:00
+#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/i1_a_%j.out
 
-# Agent loop: the model tunes (template, direction, theta) on IS, 6 rounds.
+# Config A (free-text baseline) over both windows, then the agent-tuning loop.
+#   IS A (52) -> OOS A (52) -> agent_tune (6 rounds on IS, freeze, report)
+# vLLM in `retool`, client in `m5017`.
 set -uo pipefail
 
 ROOT=/scratch/mscbdtspod2026/cyeah/m5017
 CODE=$ROOT/code
 MODEL=$ROOT/models/Qwen2.5-7B-Instruct
 IS_DATA=$ROOT/runs/b1/is-dataset-v1
+OOS_DATA=$ROOT/runs/b1/oos-dataset-v1
+OUT=$ROOT/runs/replay-llm
 TUNE=$ROOT/runs/agent-tune
-PORT=8102
-VLLM_LOG=$ROOT/logs/i1_tune_vllm_${SLURM_JOB_ID}.log
+PORT=8101
+VLLM_LOG=$ROOT/logs/i1_a_vllm_${SLURM_JOB_ID}.log
 
 source /cm/shared/apps/Anaconda3/2023.09-0/etc/profile.d/conda.sh
 export PYTHONNOUSERSITE=1
@@ -48,12 +52,22 @@ conda deactivate
 
 conda activate m5017
 export PYTHONNOUSERSITE=1
-mkdir -p "$TUNE"
+URL="http://127.0.0.1:$PORT/v1"
+mkdir -p "$OUT" "$TUNE"
 
-python scripts/agent_tune.py --dataset "$IS_DATA" --window is --asset WETH \
-  --rounds 6 --model-url "http://127.0.0.1:$PORT/v1" --out "$TUNE"
+echo "== IS A (free text) =="
+python scripts/pipeline/i1_replay_a.py --dataset "$IS_DATA" --window is --model-url "$URL" --out "$OUT"
+echo "exit=$?"
+
+echo "== OOS A (free text) =="
+python scripts/pipeline/i1_replay_a.py --dataset "$OOS_DATA" --window oos --model-url "$URL" --out "$OUT"
+echo "exit=$?"
+
+echo "== agent tune (IS, 6 rounds) =="
+python scripts/pipeline/agent_tune.py --dataset "$IS_DATA" --window is --asset WETH \
+  --rounds 6 --model-url "$URL" --out "$TUNE"
 RC=$?
 
 kill $SERVER_PID 2>/dev/null
-echo "i1-tune exit=$RC"
+echo "i1-a-and-tune exit=$RC"
 exit $RC

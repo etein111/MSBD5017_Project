@@ -46,7 +46,7 @@ from data.fetcher import SLOT0
 from data.quality import POOLS
 from eval.outcomes import SCHEMA_VERSION as PRICE_SCHEMA
 from eval.outcomes import JsonOracle, forward_return
-from scripts.live_daily import LiveProvider
+from scripts.live.live_daily import LiveProvider
 
 __all__ = ["build_rows", "fetch_prices", "main", "parse_verify_log", "render_table", "summarise"]
 

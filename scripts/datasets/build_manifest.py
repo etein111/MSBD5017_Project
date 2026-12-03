@@ -18,10 +18,10 @@ from schemas.canon import canonicalize, code_hash
 from schemas.envelope import DataEnvelope
 from schemas.manifest import DatasetManifest
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CODE_FILES = (
     "data/cas.py", "data/fetcher.py", "data/manifest.py",
-    "scripts/backfill.py", "scripts/build_manifest.py",
+    "scripts/datasets/backfill.py", "scripts/datasets/build_manifest.py",
 )
 
 

@@ -36,7 +36,7 @@ from verifier.submitter import CastSubmitter, SubmitError
 
 #: The live ledger from docs/sepolia_deployment.md (requireCommitBeforeEntry = true).
 LIVE_LEDGER = "0x8Ce44ED6E77a3Ff1ECecb07426e61b86A2AE6F17"
-DEFAULT_CAST = Path(__file__).resolve().parents[1] / ".venv" / "foundry" / "bin" / "cast"
+DEFAULT_CAST = Path(__file__).resolve().parents[2] / ".venv" / "foundry" / "bin" / "cast"
 
 
 def load_commit(run_dir: Path, signal: dict, manifest_uri: str) -> ChainCommit:

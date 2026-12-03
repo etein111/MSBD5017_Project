@@ -39,7 +39,7 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.metrics.definitions import WINDOWS  # noqa: E402

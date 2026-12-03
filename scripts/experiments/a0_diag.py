@@ -16,7 +16,7 @@ from pathlib import Path
 
 import httpx
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 BASE_URL = "http://127.0.0.1:8100/v1"
 MODEL = "qwen2.5-7b-instruct"
 

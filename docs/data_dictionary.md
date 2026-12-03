@@ -44,7 +44,7 @@ the decoder rejects an unexpected response width.
 
 ## Full-data quality findings (2026-11-15)
 
-`scripts/quality_report.py` passes on both complete windows. Numbers are in
+`scripts/datasets/quality_report.py` passes on both complete windows. Numbers are in
 [the Track B acceptance record](track_b_acceptance.md).
 
 - **Zero-liquidity Burn events.** Uniswap V3 rejects a zero-liquidity Mint, so every

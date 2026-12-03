@@ -141,7 +141,7 @@ def _xgrammar_tokenizer() -> str:
 @check("vLLM request shape")
 def _request_shape() -> str:
     schema = json.loads((SCHEMA_DIR / "signal-plan.schema.json").read_text("utf-8"))
-    sys.path.insert(0, str(REPO / "scripts"))
+    sys.path.insert(0, str(REPO / "scripts" / "experiments"))
     import a0_probe  # noqa: PLC0415
 
     body = a0_probe.build_request_body([{"role": "user", "content": "x"}], schema)
@@ -155,7 +155,7 @@ def _request_shape() -> str:
 
 @check("A4 probe dry-run")
 def _a4_probe_dry_run() -> str:
-    sys.path.insert(0, str(REPO / "scripts"))
+    sys.path.insert(0, str(REPO / "scripts" / "experiments"))
     import a4_probe  # noqa: PLC0415
 
     assert a4_probe.dry_run() == 0
@@ -164,7 +164,7 @@ def _a4_probe_dry_run() -> str:
 
 @check("A6 ablation dry-run")
 def _a6_ablation_dry_run() -> str:
-    sys.path.insert(0, str(REPO / "scripts"))
+    sys.path.insert(0, str(REPO / "scripts" / "experiments"))
     import a6_ablation  # noqa: PLC0415
 
     assert a6_ablation.dry_run() == 0

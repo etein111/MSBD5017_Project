@@ -43,19 +43,17 @@ from typing import Any
 
 import httpx
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-sys.path.insert(0, str(REPO / "scripts"))  # sibling import of a4_probe
 
-from a4_probe import (  # noqa: E402
+from agent.planner import TEMPLATES, render_metrics  # noqa: E402
+from agent.planner.prompt import render_catalogue  # noqa: E402
+from scripts.experiments.a4_probe import (  # noqa: E402
     TABLES,
     build_request_body,
     load_schema,
     score,
 )
-
-from agent.planner import TEMPLATES, render_metrics  # noqa: E402
-from agent.planner.prompt import render_catalogue  # noqa: E402
 
 OUT_DIR = REPO / "runs" / "a6"
 SCHEMA_PATH = REPO / "schemas" / "json" / "planner-choice.schema.json"

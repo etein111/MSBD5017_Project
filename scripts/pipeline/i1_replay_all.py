@@ -32,7 +32,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.llm import VLLMCaller  # noqa: E402
@@ -42,15 +42,15 @@ from schemas.envelope import DataEnvelope  # noqa: E402
 from schemas.manifest import DatasetManifest  # noqa: E402
 from schemas.plan import SignalPlan  # noqa: E402
 from schemas.signal import SignalRecord  # noqa: E402
-from scripts.i1_gpu_demo import run_one  # noqa: E402
-from scripts.i1_replay_from_dataset import (  # noqa: E402
+from scripts.pipeline.i1_gpu_demo import run_one  # noqa: E402
+from scripts.pipeline.i1_replay_from_dataset import (  # noqa: E402
     EXPECTED_ENVELOPES,
     build_item,
     check_window,
     forward_return,
     load_parent,
 )
-from scripts.i1_run import Item  # noqa: E402
+from scripts.pipeline.i1_run import Item  # noqa: E402
 from verifier.artifacts import table_from_payload  # noqa: E402
 
 ASSETS = ("WETH", "WBTC")

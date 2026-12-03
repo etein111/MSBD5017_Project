@@ -26,7 +26,7 @@ from typing import Any
 import httpx
 from pydantic import ValidationError
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from schemas.plan import SignalPlan  # noqa: E402  (after sys.path tweak)

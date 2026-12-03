@@ -1,7 +1,7 @@
 # Prompt ablation: does the model's choice respond to the data? (A6 precondition)
 
 Synthetic tables with three regimes (bullish / bearish / quiet), 20 guided calls
-per variant. Source: `scripts/a6_ablation.py`, job 776324. See impl_log §5.7.
+per variant. Source: `scripts/experiments/a6_ablation.py`, job 776324. See impl_log §5.7.
 
 | variant | accepted | distinct templates | template mix | directions | verdict |
 |---|---:|---:|---|---|---|

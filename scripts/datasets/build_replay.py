@@ -34,8 +34,11 @@ from data.replay import (
 from schemas.canon import canonicalize, code_hash
 from schemas.manifest import DatasetManifest
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CODE_FILES = ("data/cas.py", "data/manifest.py", "data/replay.py", "scripts/build_replay.py")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CODE_FILES = (
+    "data/cas.py", "data/manifest.py", "data/replay.py",
+    "scripts/datasets/build_replay.py",
+)
 ASSETS = ("WETH", "WBTC")
 
 

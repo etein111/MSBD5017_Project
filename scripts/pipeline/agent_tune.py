@@ -22,7 +22,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.executor import EXECUTOR_VERSION, execute  # noqa: E402
@@ -31,7 +31,7 @@ from agent.planner import PlanChoice, build_plan  # noqa: E402
 from agent.planner.prompt import render_catalogue  # noqa: E402
 from data.replay import ENTRY_DELAY, HORIZON_BLOCKS, schedule  # noqa: E402
 from schemas.plan import BlockRef, Direction  # noqa: E402
-from scripts.i1_replay_from_dataset import (  # noqa: E402
+from scripts.pipeline.i1_replay_from_dataset import (  # noqa: E402
     build_item,
     forward_return,
     load_parent,

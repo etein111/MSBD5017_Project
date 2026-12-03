@@ -1,22 +1,21 @@
 #!/bin/bash
-#SBATCH --job-name=a0-diag
+#SBATCH --job-name=a4-planner-probe
 #SBATCH --partition=normal
 #SBATCH --account=mscbdtspod2026
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --gpus=1
-#SBATCH --time=00:20:00
-#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/a0diag_%j.out
+#SBATCH --time=00:30:00
+#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/a4_%j.out
 
-# A0: start vLLM (retool env, the only env allowed to hold vLLM) and run the
-# probe client from m5017 (agent env). Two environments, one job — see
-# plan.md §E.1.1: mixing web3/agent deps into `retool` breaks verl's pins.
+# A4: same two-environment shape as a0.slurm — vLLM lives in `retool` (its pins
+# are tuned for verl), the probe client runs in `m5017` (agent deps).
 set -uo pipefail
 
 ROOT=/scratch/mscbdtspod2026/cyeah/m5017
 MODEL=$ROOT/models/Qwen2.5-7B-Instruct
 PORT=8100
-LOG=$ROOT/logs/a0diag_vllm_${SLURM_JOB_ID}.log
+LOG=$ROOT/logs/a4_vllm_${SLURM_JOB_ID}.log
 
 source /cm/shared/apps/Anaconda3/2023.09-0/etc/profile.d/conda.sh
 export PYTHONNOUSERSITE=1
@@ -31,6 +30,7 @@ python -m vllm.entrypoints.openai.api_server \
   --host 127.0.0.1 --port $PORT \
   --max-model-len 8192 \
   --gpu-memory-utilization 0.85 \
+  --guided-decoding-backend xgrammar \
   > "$LOG" 2>&1 &
 SERVER_PID=$!
 
@@ -52,7 +52,7 @@ conda deactivate
 conda activate m5017
 export PYTHONNOUSERSITE=1
 cd "$ROOT/code"
-python scripts/a0_diag.py
+VLLM_BASE_URL="http://127.0.0.1:$PORT/v1" python scripts/experiments/a4_probe.py
 RC=$?
 
 kill $SERVER_PID 2>/dev/null

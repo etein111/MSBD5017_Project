@@ -13,10 +13,10 @@
 #   decode -> metrics table -> Qwen2.5-7B planner (guided JSON) -> executor
 #          -> SignalRecord -> commitSignal arguments -> L0-L3 verifier
 #
-# The dataset comes from scripts/i1_replay_from_dataset.py (cut from the
+# The dataset comes from scripts/pipeline/i1_replay_from_dataset.py (cut from the
 # published B7 release). Same two-environment shape as a6.slurm.
 #
-#   I1_DATASET=/scratch/.../runs/i1-real/dataset sbatch scripts/i1_gpu.slurm
+#   I1_DATASET=/scratch/.../runs/i1-real/dataset sbatch scripts/slurm/i1_gpu.slurm
 set -uo pipefail
 
 ROOT=/scratch/mscbdtspod2026/cyeah/m5017
@@ -42,7 +42,7 @@ cd "$CODE"
 
 # ------------------------------------------------------------ CPU preflight
 conda activate m5017
-python scripts/preflight.py --slurm scripts/i1_gpu.slurm \
+python scripts/preflight.py --slurm scripts/slurm/i1_gpu.slurm \
   || { echo "FATAL: preflight failed"; exit 1; }
 conda deactivate
 
@@ -81,7 +81,7 @@ conda deactivate
 # --------------------------------------------------------------- pipeline
 conda activate m5017
 export PYTHONNOUSERSITE=1
-python scripts/i1_gpu_demo.py \
+python scripts/pipeline/i1_gpu_demo.py \
   --dataset "$DATASET" \
   --out "$OUT" \
   --config "$CONFIG" \

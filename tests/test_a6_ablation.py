@@ -1,7 +1,7 @@
 """CPU-side guards for the A6 prompt ablation.
 
 Same stance as test_a4_probe.py: everything here runs in milliseconds and covers
-the parts of scripts/a6_ablation.py that do not need a server — the three prompt
+the parts of scripts/experiments/a6_ablation.py that do not need a server — the three prompt
 variants stay single-factor, the no-default variant really drops the default
 clause, and the dry-run gate passes.
 """
@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _load_ablation():
-    path = REPO / "scripts" / "a6_ablation.py"
+    path = REPO / "scripts" / "experiments" / "a6_ablation.py"
     spec = importlib.util.spec_from_file_location("a6_ablation", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

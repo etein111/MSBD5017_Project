@@ -49,7 +49,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _load_a4_tables():
-    path = REPO / "scripts" / "a4_probe.py"
+    path = REPO / "scripts" / "experiments" / "a4_probe.py"
     spec = importlib.util.spec_from_file_location("_a4_probe_for_profiles", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

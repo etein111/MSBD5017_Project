@@ -84,8 +84,8 @@ def test_cli_execute_matches_the_executor(tmp_path) -> None:
 
 
 def test_agent_tune_evaluate_is_directional(tmp_path) -> None:
-    from scripts.agent_tune import evaluate
-    from scripts.i1_run import Item
+    from scripts.pipeline.agent_tune import evaluate
+    from scripts.pipeline.i1_run import Item
     from verifier import artifacts
     from verifier.demo import build as build_demo
 
@@ -112,8 +112,8 @@ def test_agent_tune_evaluate_is_directional(tmp_path) -> None:
 
 
 def test_agent_tune_rejects_an_out_of_range_theta_instead_of_crashing(tmp_path) -> None:
-    from scripts.agent_tune import evaluate_window
-    from scripts.i1_run import Item
+    from scripts.pipeline.agent_tune import evaluate_window
+    from scripts.pipeline.i1_run import Item
     from verifier import artifacts
     from verifier.demo import build as build_demo
 

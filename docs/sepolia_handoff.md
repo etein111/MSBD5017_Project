@@ -49,7 +49,7 @@ I3 ran from **2026-11-18 to 2026-11-26** and produced **34 commitments, all `com
 | File | What it does |
 |---|---|
 | [`verifier/submitter.py`](../verifier/submitter.py) | `CastSubmitter` implements the `LedgerSubmitter` protocol. It uses `cast send --data <calldata>` to sign and submit the bytes produced by `ChainCommit.calldata()`, waits for the receipt, and reads `trialIndex` from the `SignalCommitted` event. |
-| [`scripts/commit_live.py`](../scripts/commit_live.py) | Reads `runs/i3/<day>/signals.json`, uses each bundle to reconstruct the 11 commitment arguments with the same `build_chain_commit` function used by the replay, then saves the commitment details under `commitment` in `signals.json`. |
+| [`scripts/live/commit_live.py`](../scripts/live/commit_live.py) | Reads `runs/i3/<day>/signals.json`, uses each bundle to reconstruct the 11 commitment arguments with the same `build_chain_commit` function used by the replay, then saves the commitment details under `commitment` in `signals.json`. |
 | [`tests/test_submitter.py`](../tests/test_submitter.py) | The initial implementation had 11 tests, including deployment of the actual contract bytecode to local Anvil and an end-to-end test from `live_daily` output to `commit_live`. Header retry coverage was added after day 9. |
 
 The submitter rejects a contract address in the wrong mode, a mainnet head that has reached `entry - entry_margin` (default margin of 10 blocks), or a `signal_id` already on chain. It also rejects a reverted transaction, a receipt that does not contain exactly one expected `SignalCommitted` event from the ledger, or an event with the wrong signal ID or agent. The key is passed only to `cast` and is replaced with `<redacted>` in errors.
@@ -98,10 +98,10 @@ I also fixed an HTTPS bundle issue in `verifier.cli verify --bundle`. Parsing th
 
 ### 8.2 Signal rules from 2026-11-19
 
-- I added a SELL rule to `RULE_PLANS` in `scripts/live_daily.py` using `{"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"}`. It mirrors the original BUY rule and triggers when 12-hour momentum falls below −1%.
+- I added a SELL rule to `RULE_PLANS` in `scripts/live/live_daily.py` using `{"template_id": "trend_follow", "direction": "SELL", "theta": "0.01"}`. It mirrors the original BUY rule and triggers when 12-hour momentum falls below −1%.
 - One rule across two assets would have yielded 24 signals over 2026-11-18 to 2026-11-29, meeting the `plan.md` target only if every day succeeded. Two rules produced four signals a day from day 2.
 - The Track B `rule_combo_v1` baseline combines momentum and volume z-score conditions and is not a planner template, so it could not be inserted directly as a `SignalPlan`.
-- The day 1 run kept the original code and `processing_code_hash`. The two rules are distinguishable by `plan_hash`. I2's historical replay used a different rule source in `scripts/i1_replay_all.py`, so its 104 signals and E1–E4 results were unaffected. The existing `tests/test_live_daily.py` assertions use the number of assets and rules.
+- The day 1 run kept the original code and `processing_code_hash`. The two rules are distinguishable by `plan_hash`. I2's historical replay used a different rule source in `scripts/pipeline/i1_replay_all.py`, so its 104 signals and E1–E4 results were unaffected. The existing `tests/test_live_daily.py` assertions use the number of assets and rules.
 - On 2026-11-18, I decided to keep fixed rules through the end of I3, including from 2026-11-24, because daily model runs were not scheduled and would add another dependency near the end. The I1 end-to-end run had one LLM-produced signal at that point. The fixed-rule I3 results measure the pipeline in paper trading.
 
 ### 8.2a Day 2 (2026-11-19)
@@ -240,11 +240,11 @@ ETH_RPC_URL=https://eth.drpc.org .venv/bin/python -m scripts.live_daily \
     --provider drpc --entry-delay 600
 
 # 2. Publish the bundle and take the reported commit-pinned base URL.
-zsh scripts/i3_publish_day.sh "$DAY"
+zsh scripts/live/i3_publish_day.sh "$DAY"
 
 # 3. Preview the commitment arguments, then send.
-zsh scripts/i3_send.sh "$DAY" "$MANIFEST_BASE"           # dry run
-zsh scripts/i3_send.sh "$DAY" "$MANIFEST_BASE" --send
+zsh scripts/live/i3_send.sh "$DAY" "$MANIFEST_BASE"           # dry run
+zsh scripts/live/i3_send.sh "$DAY" "$MANIFEST_BASE" --send
 
 # 4. Verify signals sequentially, then update the summary for newly matured prices.
 .venv/bin/python -m scripts.live_summary --fetch-prices

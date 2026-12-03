@@ -20,7 +20,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.llm import VLLMCaller  # noqa: E402
@@ -31,7 +31,7 @@ from agent.orchestrator import (  # noqa: E402
 )
 from agent.profiles.runner import free_text_messages, parse_analysis  # noqa: E402
 from data.replay import ENTRY_DELAY, HORIZON_BLOCKS, schedule  # noqa: E402
-from scripts.i1_replay_from_dataset import (  # noqa: E402
+from scripts.pipeline.i1_replay_from_dataset import (  # noqa: E402
     build_item,
     forward_return,
     load_parent,

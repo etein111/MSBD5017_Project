@@ -1,6 +1,6 @@
 """CPU-side guards for the A4 GPU probe.
 
-These run in milliseconds and cover the parts of scripts/a4_probe.py that do
+These run in milliseconds and cover the parts of scripts/experiments/a4_probe.py that do
 not need a server: request shape (F4), synthetic-table completeness, prompt
 rendering, and the scoring ladder (json -> schema -> range -> accepted).
 """
@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _load_probe():
-    path = REPO / "scripts" / "a4_probe.py"
+    path = REPO / "scripts" / "experiments" / "a4_probe.py"
     spec = importlib.util.spec_from_file_location("a4_probe", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

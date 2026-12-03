@@ -27,11 +27,11 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from data.replay import schedule  # noqa: E402
-from scripts.i1_replay_from_dataset import build_item, load_parent  # noqa: E402
+from scripts.pipeline.i1_replay_from_dataset import build_item, load_parent  # noqa: E402
 
 SCALE_RATE = 9  # volume_z / price_momentum are stored at 1e9
 

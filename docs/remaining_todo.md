@@ -39,7 +39,7 @@ status is in §2 and §4.
 | 1 | Merge `ychuan/i1-orchestrator` into main | ✅ merged (PR #2 → `c7ff78a`) | the cross-line change to `verifier/levels.py` is in main; Zhang Pei to re-check post-merge |
 | 2 | Run I1 replay with the rule source (CPU, no GPU) | ✅ done | IS+OOS, 104 signals per config (B/C); C reuses B; see impl_log §5.9 |
 | 3 | Run I1 with the LLM source (vLLM + guided JSON), traced | ✅ done | job 782414: real IS data + Qwen2.5-7B, 1 signal, `verdict=complete`; trace under `runs/i1-gpu-demo/` |
-| 4 | Hand I1 artifacts to I2 (Zhang Pei) | ✅ no longer needed | Zhang Pei re-ran I1 replay straight from the B7 public datasets on 11-17 (`scripts/i1_replay_all.py`), B/C each 104 |
+| 4 | Hand I1 artifacts to I2 (Zhang Pei) | ✅ no longer needed | Zhang Pei re-ran I1 replay straight from the B7 public datasets on 11-17 (`scripts/pipeline/i1_replay_all.py`), B/C each 104 |
 | 5 | Fill R5 numbers (`«TBD»` cells) | ⬜ | waiting on I2/I3 results |
 | 6 | A8 expressiveness measurement | ⬜ (cuttable) | optional 3-week item |
 
@@ -67,7 +67,7 @@ See the [English handoff](track_b_handoff.md) for implementation links, reproduc
 | 16 November | Added the metrics table to live `files[]`, checked the Aave borrow-rate scale, and diagnosed the roughly 54% WETH liquidity-depth fall as an active price range effect. | ebcadfd, a9610f5, [quality findings](track_b_acceptance.md) |
 | 17 November | Broadcast both Sepolia ledger deployments. Implemented `CastSubmitter` and `commit_live.py`, with an end-to-end test against a real contract on Anvil. Found the cross-chain block-number comparison issue and handed it over for review. | [Deployment record](sepolia_deployment.md), [submitter code](../verifier/submitter.py), [tests](../tests/test_submitter.py) |
 | 18 November | Published and committed the first WETH and WBTC bundles at URLs pinned to a Git commit. Both commitments reached complete with all 2,896 envelopes checked. Corrected the verifier CLI handling of HTTPS bundle URLs and added the SELL rule for subsequent days. | d4e3a12, e66e1c2, [I3 log](sepolia_handoff.md) |
-| 18 November | Prepared the daily publication and sending scripts. Checked eight sources for the final R2 and R3 sections and merged the report drafts. | [Publication script](../scripts/i3_publish_day.sh), [sending script](../scripts/i3_send.sh), [R2](../report/R2_related_work.md), [R3](../report/R3_trust_model.md) |
+| 18 November | Prepared the daily publication and sending scripts. Checked eight sources for the final R2 and R3 sections and merged the report drafts. | [Publication script](../scripts/live/i3_publish_day.sh), [sending script](../scripts/live/i3_send.sh), [R2](../report/R2_related_work.md), [R3](../report/R3_trust_model.md) |
 | 23 November | Addressed interim feedback in R2/R3. Explained input timing, provider limits, cache and retry behavior, the data-source choice, and the scope for future strategy privacy. Updated R3 to 22 commitments. | [R2](../report/R2_related_work.md), [R3](../report/R3_trust_model.md) |
 | 24 November | Reached 26 commitments, above the target of 24. GitHub raw returned HTTP 503. Verified that the local checkout matched the published tree at the same SHA and used it to verify all four bundles. | [I3 log, day 7](sepolia_handoff.md) |
 | 25 November | Reached 30 commitments. Public URLs worked again after two WBTC manifest downloads were retried. Both SELL calls from the previous day hit, bringing directional hits to 4 out of 9. | [I3 log, day 8](sepolia_handoff.md) |
@@ -166,6 +166,6 @@ all 34 `trialIndex` values consecutively (1–34); the live run did not exercise
 | `forge test` CI re-run | Zhang Pei | run once on a Foundry machine or CI; the equivalent assertions are done |
 | L2 rebuild the metrics table from envelopes | Zhang Pei | stronger than "reuse the committed table"; needs the B-line decoder (not done by 11-17) |
 | Direction 1 · integrity ≠ quality statement | Zhang Pei | ✅ 11-28: `verifier/verify.py` adds a fixed statement to every report, `verifier/report.py` prints it at the top, `docs/trust_model.md` states it in the first paragraph |
-| Direction 4 · effect size + regime | Zhang Pei | ✅ 11-28: `eval/stats.py::effect_size` (hit delta + Cohen's h + per-day CI), `eval/regime.py` (market-state stratification, thresholds matching `scripts/agent_rigor.py`), `quality_delta` with `cohens_h`; tests `tests/test_eval_rigor.py`; numbers into R4 §5.3 |
+| Direction 4 · effect size + regime | Zhang Pei | ✅ 11-28: `eval/stats.py::effect_size` (hit delta + Cohen's h + per-day CI), `eval/regime.py` (market-state stratification, thresholds matching `scripts/pipeline/agent_rigor.py`), `quality_delta` with `cohens_h`; tests `tests/test_eval_rigor.py`; numbers into R4 §5.3 |
 | Direction 3 · ZK | Zhang Pei | ⬜ design only (`docs/improvement_plan.md` direction 3); the minimal POC is not built; recommend future work |
 | pre "④ verification" slide | Zhang Pei | ✅ 11-28: `docs/verification_slides_2min.md` (two pages + 2-minute English script + backup Q&A) |

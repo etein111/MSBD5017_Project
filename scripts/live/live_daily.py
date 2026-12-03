@@ -55,9 +55,9 @@ from data.quality import decode_inputs
 from schemas.canon import canonicalize, code_hash
 from schemas.envelope import DataEnvelope
 from schemas.plan import BlockRef
-from scripts.backfill import fetch
+from scripts.datasets.backfill import fetch
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GRID = 100
 # 28,800 blocks of z-score warm-up (4 x 7200), one 7200-block transform window
 # and one extra sample: enough for every planner template.
@@ -75,7 +75,7 @@ RULE_PLANS = (
 )
 CODE_FILES = (
     "data/cas.py", "data/fetcher.py", "data/manifest.py", "data/quality.py",
-    "scripts/backfill.py", "scripts/live_daily.py",
+    "scripts/datasets/backfill.py", "scripts/live/live_daily.py",
 )
 
 

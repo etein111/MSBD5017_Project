@@ -16,13 +16,13 @@ import pytest
 
 from agent.orchestrator import TABLE_PATH, PlannedSignal, produce_signal
 from schemas.envelope import DataEnvelope
-from scripts.i1_gpu_demo import (
+from scripts.pipeline.i1_gpu_demo import (
     SETTLEMENT_CHAIN_ID,
     recorded_data_chain,
     recorded_settlement,
     run_one,
 )
-from scripts.i1_run import Item
+from scripts.pipeline.i1_run import Item
 from verifier import artifacts
 from verifier.demo import build as build_demo
 
@@ -233,7 +233,7 @@ def test_run_one_b_arm_is_unanchored(scenario, tmp_path) -> None:
 
 
 def test_load_parent_ignores_non_envelope_files(scenario, tmp_path) -> None:
-    from scripts.i1_replay_from_dataset import load_parent
+    from scripts.pipeline.i1_replay_from_dataset import load_parent
 
     manifest, table, files = _manifest_table_files(scenario)
     dataset = tmp_path / "dataset"
@@ -256,7 +256,7 @@ def test_load_parent_ignores_non_envelope_files(scenario, tmp_path) -> None:
 
 def test_verify_run_requires_both_rpc_endpoints(scenario, tmp_path) -> None:
     from agent.orchestrator import OrchestratorError
-    from scripts.i1_gpu_demo import verify_run
+    from scripts.pipeline.i1_gpu_demo import verify_run
 
     manifest, table, files = _manifest_table_files(scenario)
     envelopes = _envelopes(scenario)

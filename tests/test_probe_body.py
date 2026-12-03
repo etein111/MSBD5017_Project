@@ -18,7 +18,7 @@ SCHEMA_PATH = (
 
 
 def _load_probe():
-    path = Path(__file__).resolve().parents[1] / "scripts" / "a0_probe.py"
+    path = Path(__file__).resolve().parents[1] / "scripts" / "experiments" / "a0_probe.py"
     spec = importlib.util.spec_from_file_location("a0_probe", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

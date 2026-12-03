@@ -42,18 +42,18 @@ clean:
 # --------------------------------------------------------------------- Track A
 
 i1-demo:
-	$(PY) scripts/i1_demo.py --out runs/i1-demo
+	$(PY) scripts/pipeline/i1_demo.py --out runs/i1-demo
 
 # --------------------------------------------------------------------- Track C
 
 vectors:
-	$(PY) scripts/gen_signal_id_vectors.py
+	$(PY) scripts/tooling/gen_signal_id_vectors.py
 
 verify-demo:
 	$(PY) -m verifier.cli demo --out runs/demo
 
 eval-example:
-	$(PY) scripts/make_example_records.py
+	$(PY) scripts/tooling/make_example_records.py
 	$(PY) -m eval.replay --runs eval/results/example/runs \
 		--out eval/results/example --synthetic
 

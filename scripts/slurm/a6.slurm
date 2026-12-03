@@ -1,22 +1,21 @@
 #!/bin/bash
-#SBATCH --job-name=a0-vllm-probe
+#SBATCH --job-name=a6-prompt-ablation
 #SBATCH --partition=normal
 #SBATCH --account=mscbdtspod2026
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --gpus=1
-#SBATCH --time=00:40:00
-#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/a0_%j.out
+#SBATCH --time=00:30:00
+#SBATCH --output=/scratch/mscbdtspod2026/cyeah/m5017/outputs/a6_%j.out
 
-# A0: start vLLM (retool env, the only env allowed to hold vLLM) and run the
-# probe client from m5017 (agent env). Two environments, one job — see
-# plan.md §E.1.1: mixing web3/agent deps into `retool` breaks verl's pins.
+# A6 precondition: 3 prompt variants x N guided samples, same two-environment
+# shape as a4.slurm (vLLM in `retool`, client in `m5017`). ~60-72 samples.
 set -uo pipefail
 
 ROOT=/scratch/mscbdtspod2026/cyeah/m5017
 MODEL=$ROOT/models/Qwen2.5-7B-Instruct
 PORT=8100
-LOG=$ROOT/logs/a0_vllm_${SLURM_JOB_ID}.log
+LOG=$ROOT/logs/a6_vllm_${SLURM_JOB_ID}.log
 
 source /cm/shared/apps/Anaconda3/2023.09-0/etc/profile.d/conda.sh
 export PYTHONNOUSERSITE=1
@@ -53,9 +52,9 @@ conda deactivate
 conda activate m5017
 export PYTHONNOUSERSITE=1
 cd "$ROOT/code"
-VLLM_BASE_URL="http://127.0.0.1:$PORT/v1" python scripts/a0_probe.py
+VLLM_BASE_URL="http://127.0.0.1:$PORT/v1" python scripts/experiments/a6_ablation.py
 RC=$?
 
 kill $SERVER_PID 2>/dev/null
-echo "probe exit=$RC"
+echo "ablation exit=$RC"
 exit $RC

@@ -37,12 +37,12 @@ eval/results/
 
 | what | command |
 |---|---|
-| example (synthetic) | `python scripts/make_example_records.py && python -m eval.replay --runs eval/results/example/runs --out eval/results/example --synthetic` |
+| example (synthetic) | `python scripts/tooling/make_example_records.py && python -m eval.replay --runs eval/results/example/runs --out eval/results/example --synthetic` |
 | real replay (I2) | `python -m eval.replay --runs runs/replay-final --out eval/results/replay` |
 | E4 injection, synthetic | `python -m eval.injection --synthetic` |
 | E4 injection, real bundle | `python -m eval.injection --bundle runs/replay-final/bundles/C/<run_id> --dataset runs/b1/is-dataset-v1 --out eval/results/leakage/injection.json` |
 | I3 live summary | `python -m scripts.live_summary --fetch-prices` (reads `runs/i3/<day>/`; drop `--fetch-prices` to rebuild from the committed `prices.json` only) |
-| I5 clean-room spot check | `python scripts/c7_prepare.py --runs runs/replay-final --out runs/c7 --per-window 6 --stride 8` then `python -m verifier.cli reproduce ... --max-envelopes 16` (exact command in `docs/reproduction_report.md`) |
+| I5 clean-room spot check | `python scripts/tooling/c7_prepare.py --runs runs/replay-final --out runs/c7 --per-window 6 --stride 8` then `python -m verifier.cli reproduce ... --max-envelopes 16` (exact command in `docs/reproduction_report.md`) |
 
 `leakage/injection.json` is the **real-bundle** measurement: a committed replay bundle
 plus one envelope actually read past its cutoff from the published B7 dataset. It

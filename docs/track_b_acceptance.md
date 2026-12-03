@@ -20,7 +20,7 @@ The exports kept the pilot's `queries/b1-raw/1` query version. If the version ch
 
 ## B5. Check a sample against a second RPC provider
 
-`scripts/crosscheck.py` samples 25 records in each window with seed 5017, split roughly evenly between log pages and contract calls. It reissues the requests through Alchemy using 10-block log pages and compares block headers, consensus fields and RPC responses. It reports `match`, `format` (such as letter case or non-consensus fields), `value` or `unavailable`. These statuses distinguish disagreements and availability problems from confirmed tampering.
+`scripts/datasets/crosscheck.py` samples 25 records in each window with seed 5017, split roughly evenly between log pages and contract calls. It reissues the requests through Alchemy using 10-block log pages and compares block headers, consensus fields and RPC responses. It reports `match`, `format` (such as letter case or non-consensus fields), `value` or `unavailable`. These statuses distinguish disagreements and availability problems from confirmed tampering.
 
 Set `ETH_RPC_URL_2` to the secondary endpoint in the environment. The endpoint URL is omitted from the output.
 
@@ -39,7 +39,7 @@ All 50 sampled records matched byte for byte. The saved output is `runs/b5/cross
 
 ## B6. Decode the full dataset and check data quality
 
-`scripts/quality_report.py` decodes both assets for each window. It checks for a snapshot every 100 blocks, alignment between borrowing rates and snapshots, valid prices, price changes of at most 20% between samples, nonzero active liquidity, borrow APR strictly between 0% and 100%, and positive Swap amounts within the window. All four window and asset combinations passed. The saved output is `runs/b6/quality-report.json`.
+`scripts/datasets/quality_report.py` decodes both assets for each window. It checks for a snapshot every 100 blocks, alignment between borrowing rates and snapshots, valid prices, price changes of at most 20% between samples, nonzero active liquidity, borrow APR strictly between 0% and 100%, and positive Swap amounts within the window. All four window and asset combinations passed. The saved output is `runs/b6/quality-report.json`.
 
 ```sh
 mkdir -p runs/b6
@@ -106,7 +106,7 @@ Repeat with the OOS URL and the OOS `dataset_root` from B3. On 15 November, both
 
 The schedule in plan §D.4 uses two cutoffs per week per asset, one cutoff every 25,200 blocks. Each cutoff has 36,100 blocks of prior history for metric warm-up, as in I3. Entry is 100 blocks after the cutoff, and the evaluation horizon is 7,200 blocks from entry.
 
-`data/replay.py` and `scripts/build_replay.py` give each cutoff its own manifest. Snapshots at the cutoff can be used. The 100-block log page starting at that cutoff extends beyond it and is excluded in full, leaving the original responses intact. The entry and horizon-end prices are stored separately in `outcomes.json` for scoring.
+`data/replay.py` and `scripts/datasets/build_replay.py` give each cutoff its own manifest. Snapshots at the cutoff can be used. The 100-block log page starting at that cutoff extends beyond it and is excluded in full, leaving the original responses intact. The entry and horizon-end prices are stored separately in `outcomes.json` for scoring.
 
 ```sh
 .venv/bin/python -m scripts.build_replay is runs/b1/is.sqlite runs/b1/is-dataset-v1 runs/b9/is

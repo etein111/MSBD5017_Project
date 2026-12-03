@@ -47,7 +47,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.llm import VLLMCaller  # noqa: E402
@@ -69,7 +69,7 @@ from data.quality import decode_inputs  # noqa: E402
 from schemas.canon import sha256_hex  # noqa: E402
 from schemas.envelope import DataEnvelope  # noqa: E402
 from schemas.manifest import DatasetManifest  # noqa: E402
-from scripts.i1_run import Item, items, load_points, request_for  # noqa: E402
+from scripts.pipeline.i1_run import Item, items, load_points, request_for  # noqa: E402
 from verifier import Bundle, Commitment, DirectoryStore, artifacts, verify  # noqa: E402
 from verifier.chain import JsonRpcChain, RecordedChain, call_key  # noqa: E402
 from verifier.types import BlockHeader  # noqa: E402

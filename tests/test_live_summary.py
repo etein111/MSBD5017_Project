@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import live_summary as ls
+from scripts.live import live_summary as ls
 
 CUTOFF_TS = 1_800_000_000
 SID = ["0x" + f"{i:02x}" * 32 for i in range(1, 5)]

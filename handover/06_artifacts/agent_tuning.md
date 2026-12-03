@@ -1,6 +1,6 @@
 # Agent loop: the model tunes its own parameters (IS, WETH, 26 cutoffs)
 
-Source: cluster job 819102 (`scripts/agent_tune.py`). Every round is one
+Source: cluster job 819102 (`scripts/pipeline/agent_tune.py`). Every round is one
 candidate proposed by the model after seeing the earlier rounds; then it is
 evaluated over the whole IS window and the best is frozen.
 

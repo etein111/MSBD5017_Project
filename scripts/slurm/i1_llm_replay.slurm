@@ -32,7 +32,7 @@ cd "$CODE"
 
 # ------------------------------------------------------------ CPU preflight
 conda activate m5017
-python scripts/preflight.py --slurm scripts/i1_llm_replay.slurm \
+python scripts/preflight.py --slurm scripts/slurm/i1_llm_replay.slurm \
   || { echo "FATAL: preflight failed"; exit 1; }
 conda deactivate
 
@@ -75,23 +75,23 @@ URL="http://127.0.0.1:$PORT/v1"
 mkdir -p "$OUT"
 
 echo "== IS B (LLM, 52 signals) =="
-python scripts/i1_replay_all.py \
+python scripts/pipeline/i1_replay_all.py \
   --dataset "$IS_DATA" --window is --config B --source llm \
   --model-url "$URL" --out "$OUT" --counter "$OUT/trials.json"
 echo "IS B exit=$?"
 
 echo "== OOS B (LLM, 52 signals) =="
-python scripts/i1_replay_all.py \
+python scripts/pipeline/i1_replay_all.py \
   --dataset "$OOS_DATA" --window oos --config B --source llm \
   --model-url "$URL" --out "$OUT" --counter "$OUT/trials.json"
 echo "OOS B exit=$?"
 
 echo "== IS C (reuse B) =="
-python scripts/i1_replay_all.py --reuse-b "$OUT" --window is --out "$OUT"
+python scripts/pipeline/i1_replay_all.py --reuse-b "$OUT" --window is --out "$OUT"
 echo "IS C exit=$?"
 
 echo "== OOS C (reuse B) =="
-python scripts/i1_replay_all.py --reuse-b "$OUT" --window oos --out "$OUT"
+python scripts/pipeline/i1_replay_all.py --reuse-b "$OUT" --window oos --out "$OUT"
 echo "OOS C exit=$?"
 
 echo "== eval.replay =="

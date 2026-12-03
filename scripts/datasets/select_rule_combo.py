@@ -19,7 +19,7 @@ from pathlib import Path
 
 from agent.baselines import decide_plans, rule_combo
 from agent.executor import EXECUTOR_VERSION
-from scripts.run_baselines import SIGN, cutoffs
+from scripts.datasets.run_baselines import SIGN, cutoffs
 
 
 def search(

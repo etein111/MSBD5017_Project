@@ -21,7 +21,7 @@
 | **A5** | 确定性执行器 `execute()` + 记录组装 | ✅ 已完成 | 见 §5.6 |
 | **A6-pre** | 配置矩阵的 prompt 消融（4 变体） | ✅ 已完成，`regime-v2` 胜出（20/20 accepted + regime 分离） | 见 §5.7 |
 | **A6** | 配置矩阵 A/B/C/L（`agent/profiles/`） | ✅ 已完成（代码 + CPU 测试；E1/E2 实跑归 I1） | 见 §5.8 |
-| **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
+| **I1** | 端到端编排器（`agent/orchestrator.py` + `scripts/pipeline/i1_run.py`） | ✅ 已完成；rule / LLM 双源、bundle + run-record + commit 落地 | 见 §5.9 |
 
 **测试：512 passed, 3 skipped**（含队友新合入的测试）（A1 +31、A2 +33、A3 +26、A4 +50、A5 +32、A6-pre +9、prompt 迁移净 +1、A6 +22、I1 +27、模型客户端 +7、GPU 打点演示 +6；其余为 B/C 线随 main 合入的测试）。本地 `.venv`（Python 3.12 开发，目标运行时 3.11）。
 本轮改动的文件 `ruff check` 全通过；仓库全量 `ruff check .` 仍有少量历史遗留告警（`schemas/*`、`scripts/a0_*`、`tests/test_canon.py`），是 ruff 升到 0.17 后新规则触发的，与本轮无关，留作单独的清理提交。
@@ -265,7 +265,7 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 | 环境 2 `m5017` | 新建，Python 3.11 + pydantic 2.14.3 / rfc8785 / pycryptodome / httpx —— **跑 agent、数据、验证器** |
 | 模型 | `Qwen2.5-7B-Instruct` 已下载（15 GB，14 个文件，`rc=0`） |
 | 运行模式 | **短批处理作业，不常驻**。账户 GPU 分钟是累计预算；24/7 占卡 14 天 = 20,160 GPU·min，超过 19,200 上限 |
-| 脚本 | `scripts/a0.slurm`（作业）、`scripts/a0_probe.py`（客户端） |
+| 脚本 | `scripts/slurm/a0.slurm`（作业）、`scripts/experiments/a0_probe.py`（客户端） |
 
 **双环境的执行方式：** 一个 sbatch 里先 `conda activate retool` 起 vLLM 服务，健康检查通过后 `conda deactivate && conda activate m5017` 跑客户端。这样 `retool` 的版本约束不被污染，客户端又能拿到 pydantic/rfc8785。
 
@@ -303,7 +303,7 @@ build_signal_record(result, plan, *, dataset_id, dataset_root,
 两次失败的 A0 一共烧掉约 60 GPU·min，而**两次都本可以在 CPU 上拦住**。因此新增 `scripts/preflight.py`，作为 `sbatch` 之前的强制门：
 
 ```
-python scripts/preflight.py --slurm scripts/a0.slurm
+python scripts/preflight.py --slurm scripts/slurm/a0.slurm
 ```
 
 | 检查 | 能拦住什么 |
@@ -760,7 +760,7 @@ quiet 的 θ，没有引入新的选择偏差。
 
 `regime-v2` 的两句话已写进生产 `agent/planner/prompt.py`，并顺手加了版本常量
 `PROMPT_VERSION = "planner-prompt/1.1"`（`catalogue_hash` 只管模板，之前 prompt 无版本，
-见 §1.3 的版本契约原则）。**消融脚本冻结了 1.0**：`scripts/a6_ablation.py` 里 `baseline`/
+见 §1.3 的版本契约原则）。**消融脚本冻结了 1.0**：`scripts/experiments/a6_ablation.py` 里 `baseline`/
 `no-default` 两个对照改用本地 `_LEGACY_SYSTEM` + `_legacy_messages()` 快照，不再 import 生产
 `build_messages`——生产从 1.0 → 1.1 后，消融的历史对照仍保持 1.0 不变。测试
 `test_production_prompt_matches_regime_v2` 锁死「生产 == regime-v2」，`test_baseline_is_frozen_legacy_prompt`
@@ -862,12 +862,12 @@ journal 记 `leaky: true`，并收进 `Production.leaks`。同一层改成 `stri
 |---|---|
 | `agent/orchestrator.py` | `SignalRequest` / `produce_signal` / `run_signal` / `write_bundle` / `write_run_directory`；`PlanSource` 协议 + `RuleSource` / `LLMSource`；`RecordingSubmitter`；`attach_table` |
 | `agent/llm/client.py` | `VLLMCaller`（`ModelCaller` 的生产实现）+ `build_body`（F4 请求形状的唯一出处） |
-| `scripts/i1_run.py` | 从 B9 回放窗口逐 (cutoff, asset) 跑完整管线：重建 envelope → 解码 → 建表 → 产信号 → 记录承诺 → 写 run 目录；可选 `--verify`（C7 式实时 RPC） |
-| `scripts/i1_demo.py` | 一条命令的离线演示：合成数据集 → A/B/C 三种配置 → 写 run 目录 → C 交真验证器 → 打印 verdict |
-| `scripts/i1_gpu_demo.py` | 真实数据 + 真模型的**打点演示**：15 步中间产物全部落盘（`steps/*.json` + `trace.jsonl`）并逐条回显 |
-| `scripts/i1_gpu.slurm` | 单卡作业：preflight → vLLM（`retool`）→ 真实管线（`m5017`） |
-| `scripts/i1_replay_from_dataset.py` | 从 B7 发布的父数据集切出一个 B9 回放点（文件版 `data.replay.select`，产出必须正好 2,894 个 envelope） |
-| `scripts/i1_fetch_real.py` | 备用：无发布数据时，从公共归档 RPC 现场抓一个窗口（带 `fetched.jsonl` 断点续传） |
+| `scripts/pipeline/i1_run.py` | 从 B9 回放窗口逐 (cutoff, asset) 跑完整管线：重建 envelope → 解码 → 建表 → 产信号 → 记录承诺 → 写 run 目录；可选 `--verify`（C7 式实时 RPC） |
+| `scripts/pipeline/i1_demo.py` | 一条命令的离线演示：合成数据集 → A/B/C 三种配置 → 写 run 目录 → C 交真验证器 → 打印 verdict |
+| `scripts/pipeline/i1_gpu_demo.py` | 真实数据 + 真模型的**打点演示**：15 步中间产物全部落盘（`steps/*.json` + `trace.jsonl`）并逐条回显 |
+| `scripts/slurm/i1_gpu.slurm` | 单卡作业：preflight → vLLM（`retool`）→ 真实管线（`m5017`） |
+| `scripts/pipeline/i1_replay_from_dataset.py` | 从 B7 发布的父数据集切出一个 B9 回放点（文件版 `data.replay.select`，产出必须正好 2,894 个 envelope） |
+| `scripts/pipeline/i1_fetch_real.py` | 备用：无发布数据时，从公共归档 RPC 现场抓一个窗口（带 `fetched.jsonl` 断点续传） |
 
 ### 管线
 
@@ -904,7 +904,7 @@ bundle 放在 `<config>/` **之外**是刻意的：`eval.records.load_run_dir` �
 ### 怎么跑（演示）
 
 ```bash
-python scripts/i1_demo.py --out runs/i1-demo      # 或 make i1-demo
+python scripts/pipeline/i1_demo.py --out runs/i1-demo      # 或 make i1-demo
 python -m eval.replay --runs runs/i1-demo --out runs/i1-demo/eval --synthetic
 ```
 
@@ -934,8 +934,8 @@ python -m eval.replay --runs runs/i1-demo --out runs/i1-demo/eval --synthetic
 
 ```bash
 # 在 SuperPOD 上（单卡）
-sbatch scripts/i1_gpu.slurm
-# 覆盖数据路径：I1_DATABASE=... I1_REPLAY=... I1_CAS=... sbatch scripts/i1_gpu.slurm
+sbatch scripts/slurm/i1_gpu.slurm
+# 覆盖数据路径：I1_DATABASE=... I1_REPLAY=... I1_CAS=... sbatch scripts/slurm/i1_gpu.slurm
 ```
 
 产物在 `/scratch/.../runs/i1-gpu-demo/<run_id>/`：`trace.jsonl`、`steps/*.json`，以及标准 run 目录（records / commits / bundles）。
@@ -968,12 +968,12 @@ rule 源在同一数据集上也得到 `complete`（先在本地 CPU 验证）�
 ### 全量回放（rule 源，IS + OOS，104 信号/配置）
 
 ```bash
-python scripts/i1_replay_all.py --dataset runs/b1/is-dataset-v1 --window is \
+python scripts/pipeline/i1_replay_all.py --dataset runs/b1/is-dataset-v1 --window is \
   --config B --source rule --out runs/replay-final
-python scripts/i1_replay_all.py --dataset runs/b1/oos-dataset-v1 --window oos \
+python scripts/pipeline/i1_replay_all.py --dataset runs/b1/oos-dataset-v1 --window oos \
   --config B --source rule --out runs/replay-final
-python scripts/i1_replay_all.py --reuse-b runs/replay-final --window is --out runs/replay-final
-python scripts/i1_replay_all.py --reuse-b runs/replay-final --window oos --out runs/replay-final
+python scripts/pipeline/i1_replay_all.py --reuse-b runs/replay-final --window is --out runs/replay-final
+python scripts/pipeline/i1_replay_all.py --reuse-b runs/replay-final --window oos --out runs/replay-final
 python -m eval.replay --runs runs/replay-final --out runs/replay-final/eval
 ```
 
@@ -1047,8 +1047,8 @@ B 不再被错误锚定、跑批前 warmup、文件清单单独落盘、预算�
 |---|---|---|
 | write strategy code, not place trades | `agent/planner/codegen.py::plan_to_code` 把计划渲染成可读 Python | 4 条 |
 | APIs so DeFi bots can use | `agent/cli.py`：`plan-to-code` / `execute`（调用同一个纯执行器） | 2 条 |
-| adaptive template / agent-loop tuning | `scripts/agent_tune.py`：LLM 在 IS 上迭代 6 轮，冻结最优 | 2 条 |
-| A 配置数据缺口 | `scripts/i1_replay_a.py`：free-text 全窗口 | — |
+| adaptive template / agent-loop tuning | `scripts/pipeline/agent_tune.py`：LLM 在 IS 上迭代 6 轮，冻结最优 | 2 条 |
+| A 配置数据缺口 | `scripts/pipeline/i1_replay_a.py`：free-text 全窗口 | — |
 
 `agent_tune` 第一次跑时 6 轮全被拒：prompt 里漏了模板目录（θ 允许范围），模型给出 0.75 / −0.65 这类越界值。把 `render_catalogue()` 放进 system prompt、并在历史里回显拒绝原因后重跑。
 
@@ -1140,7 +1140,7 @@ G2 的验收标准写在计划里是"三人 review；每组 3 正例 / 3 反例"
 | A6 prompt 消融 | ✅ 已完成 | §5.7：`regime-v2` 胜出（20/20 accepted + regime 分离）。`no-default` 证伪、`baseline` 塌缩复现 |
 | 生产 prompt 迁移 | ✅ 已完成 | §5.7：`regime-v2` 写进生产 `prompt.py` + `PROMPT_VERSION="planner-prompt/1.1"`；消融脚本冻结 1.0 快照保持对照稳定 |
 | A6 配置矩阵 A/B/C/L | ✅ 已完成 | §5.8：`agent/profiles/`（spec/runner/anchor）+ 22 个 CPU 测试。C 复用 B 为结构性事实；L 越界被记录 |
-| I1 端到端编排 | ✅ 已完成 | §5.9：`agent/orchestrator.py` + `scripts/i1_run.py` + `agent/llm/`；26 个 CPU 测试，含编排器产物过真验证器 |
+| I1 端到端编排 | ✅ 已完成 | §5.9：`agent/orchestrator.py` + `scripts/pipeline/i1_run.py` + `agent/llm/`；26 个 CPU 测试，含编排器产物过真验证器 |
 | R5 局限/结论 | **下一个** | 英文骨架 `report/R5_limitations.md`；结论数字等 I2/I3 |
 
 ### 8.3 跨线联动待办

@@ -72,7 +72,7 @@ Tracks meet at two frozen schemas: A↔B through `DataEnvelope`, A↔C through
 **1. Offline demo — no GPU, no keys, no network (~15 s).**
 
 ```bash
-.venv/bin/python scripts/i1_demo.py --out runs/demo
+.venv/bin/python scripts/pipeline/i1_demo.py --out runs/demo
 ```
 
 Writes configs A, B and C on a synthetic dataset and prints the verifier's
@@ -86,7 +86,7 @@ verdict for C (expected `complete`). Then:
 server — see `02_agent_engineering.md` §5):
 
 ```bash
-.venv/bin/python scripts/i1_gpu_demo.py --dataset <dataset dir> --out runs/traced \
+.venv/bin/python scripts/pipeline/i1_gpu_demo.py --dataset <dataset dir> --out runs/traced \
     --config C --source llm --model-url http://127.0.0.1:8100/v1
 ```
 
@@ -156,6 +156,6 @@ and the results in this folder.
 2. Open `06_artifacts/example_run/` and read `04_table.json` → `07_model_response.json`
    → `08_plan.json` → `15_verification.json`. That is the whole system on one signal.
 3. For a change, the safest entry points are `agent/orchestrator.py`
-   (composition) and `scripts/i1_replay_all.py` (batch). Both are covered by
+   (composition) and `scripts/pipeline/i1_replay_all.py` (batch). Both are covered by
    `tests/test_orchestrator.py` and `tests/test_i1_gpu_demo.py`.
 4. Keep `docs/impl_log.md` updated; it is the project's memory.

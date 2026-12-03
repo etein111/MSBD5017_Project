@@ -32,7 +32,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from agent.metrics.base import spot_price  # noqa: E402
@@ -44,8 +44,8 @@ from data.replay import ENTRY_DELAY, HISTORY_BLOCKS, HORIZON_BLOCKS, schedule  #
 from schemas.canon import dataset_root  # noqa: E402
 from schemas.envelope import DataEnvelope  # noqa: E402
 from schemas.manifest import DatasetManifest, FileEntry  # noqa: E402
-from scripts.backfill import WINDOWS  # noqa: E402
-from scripts.i1_run import Item  # noqa: E402
+from scripts.datasets.backfill import WINDOWS  # noqa: E402
+from scripts.pipeline.i1_run import Item  # noqa: E402
 
 #: A B9 cutoff has this many files: 361 log pages x 2 pools + 362 heights x 6 calls.
 EXPECTED_ENVELOPES = 2_894

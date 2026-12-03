@@ -180,7 +180,7 @@ forge test -vv
 ### 5.4 评估（用合成示例数据，只为验证代码能跑通）
 
 ```powershell
-python scripts/make_example_records.py
+python scripts/tooling/make_example_records.py
 python -m eval.replay --runs eval/results/example/runs --out eval/results/example --synthetic
 ```
 
@@ -189,7 +189,7 @@ python -m eval.replay --runs eval/results/example/runs --out eval/results/exampl
 ### 5.5 重新生成 `signal_id` 向量（改了 `schemas/canon.py` 之后必须跑）
 
 ```powershell
-python scripts/gen_signal_id_vectors.py
+python scripts/tooling/gen_signal_id_vectors.py
 ```
 
 ---
@@ -425,7 +425,7 @@ Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26
   Sepolia），data 链走**两个真实主网 RPC**。
 * `verifier.reproduce` 支持 `bundle-index.json`（`signal_id → 目录`），因为 I1 的
   bundle 目录按 run_id 命名；索引路径只能落在发布根目录内。
-* 新增 `scripts/c7_prepare.py`：把一次 I1 回放变成第三方输入（`events.jsonl` +
+* 新增 `scripts/tooling/c7_prepare.py`：把一次 I1 回放变成第三方输入（`events.jsonl` +
   `settlement-recording.json` + bundle index），并在 `meta.json` 里写明
   "settlement 是 replay 模式，不能支撑 commit<=entry"。
 * 实测（1 个信号、8 个 envelope）：`V_complete=1.000`，L0–L3 全绿，
@@ -456,7 +456,7 @@ Foundry，但我这边保留的 solc 0.8.26 + `@ethereumjs/vm` 等价断言（26
 
 1. `check_entry_pending` 用了 `JsonRpcChain._rpc`（私有方法）；建议 `chain.py` 暴露一个
    `block_number()`，语义更清楚。
-2. `scripts/commit_live.py` 的 `DEFAULT_CAST` 指向 `.venv/foundry/bin/cast`；
+2. `scripts/live/commit_live.py` 的 `DEFAULT_CAST` 指向 `.venv/foundry/bin/cast`；
    换机器时要么装 Foundry，要么传 `--cast`。
 
 ### 11.8 还差什么（2026-11-28 更新）

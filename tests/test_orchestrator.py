@@ -434,7 +434,7 @@ def test_run_signal_records_an_injected_verdict(scenario) -> None:
 
 
 def test_load_points_reads_the_summary(tmp_path) -> None:
-    from scripts.i1_run import load_points
+    from scripts.pipeline.i1_run import load_points
 
     payload = {"storage": "file:///x", "points": [{"cutoff_block": 1}]}
     (tmp_path / "points.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -445,7 +445,7 @@ def test_load_points_reads_the_summary(tmp_path) -> None:
 
 
 def test_request_for_binds_the_replay_point(scenario) -> None:
-    from scripts.i1_run import Item, request_for
+    from scripts.pipeline.i1_run import Item, request_for
 
     manifest = artifacts.load_manifest(scenario.bundle)
     table = artifacts.load_table(scenario.bundle)
@@ -473,7 +473,7 @@ def test_request_for_binds_the_replay_point(scenario) -> None:
 
 
 def test_demo_script_runs_and_verifies(tmp_path) -> None:
-    from scripts.i1_demo import run_demo
+    from scripts.pipeline.i1_demo import run_demo
 
     lines, where = run_demo(tmp_path / "demo")
     by_config = {line.config: line for line in lines}
@@ -575,8 +575,8 @@ def test_produce_signal_rejects_a_record_with_a_different_entry(scenario) -> Non
 
 
 def test_check_window_rejects_a_mislabelled_dataset(scenario) -> None:
-    from scripts.backfill import WINDOWS
-    from scripts.i1_replay_from_dataset import check_window
+    from scripts.datasets.backfill import WINDOWS
+    from scripts.pipeline.i1_replay_from_dataset import check_window
 
     start, end = WINDOWS["is"]
     manifest = artifacts.load_manifest(scenario.bundle).model_copy(

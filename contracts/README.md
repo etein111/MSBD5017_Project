@@ -62,7 +62,7 @@ item recorded in `../docs/impl_log.md` §6, and the reference implementation is
 The vectors in `test/vectors/` are generated **from Python**:
 
 ```bash
-python scripts/gen_signal_id_vectors.py
+python scripts/tooling/gen_signal_id_vectors.py
 ```
 
 `tests/test_contract_vectors.py` fails if the checked-in vectors no longer match

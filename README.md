@@ -84,6 +84,7 @@ The core research question this answers:
 | `eval/` | Verifiability funnel, IS/OOS leakage signature, cost, leakage injection, effect size, regime stratification. | verification |
 | `docs/` | Trust model, reproduction, deployment record, handoffs, implementation logs. Indexed in `docs/README.md`. | all |
 | `report/` | The English report, R1–R5. | all |
+| `scripts/` | Experiment and run entry points, grouped by purpose: `experiments/` (model probes), `pipeline/` (I1 end-to-end + agent analysis), `datasets/` (data pipeline), `live/` (I3 operations), `tooling/` (one-off utilities), `slurm/` (batch jobs). `preflight.py` stays at the root. | all |
 
 The **agent → data → verification** split is the project's natural module boundary: the agent
 produces the signal, the data layer provides its point-in-time inputs, and the verifier checks the

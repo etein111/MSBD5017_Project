@@ -13,7 +13,7 @@ from data import replay
 from data.fetcher import RPCProvider
 from data.quality import decode_inputs
 from schemas.plan import BlockRef, Direction
-from scripts import backfill, build_manifest, build_replay, run_baselines
+from scripts.datasets import backfill, build_manifest, build_replay, run_baselines
 from tests.test_live_daily import chain  # noqa: F401 - fixture
 
 START = 1_000_000
@@ -111,7 +111,7 @@ def test_random_baseline_is_seeded_by_asset_and_block():
 
 
 def test_quality_report_passes_on_a_complete_backfill(window):
-    from scripts import quality_report
+    from scripts.datasets import quality_report
 
     database, _ = window
     result = quality_report.report(database)
@@ -126,7 +126,7 @@ def test_quality_report_passes_on_a_complete_backfill(window):
 
 def test_quality_report_tick_matches_uniswap_definition():
     from agent.metrics import PoolSnapshot
-    from scripts.quality_report import _tick
+    from scripts.datasets.quality_report import _tick
 
     def at(sqrt_price_x96):
         return _tick(PoolSnapshot(1, sqrt_price_x96, 1, 6, 18, False))
@@ -172,7 +172,7 @@ def test_rule_combo_fade_mirrors_follow():
 
 def test_rule_combo_is_selected_on_is_once(window, tmp_path, monkeypatch):
     from agent.baselines import rule_combo
-    from scripts import select_rule_combo
+    from scripts.datasets import select_rule_combo
 
     database, parent = window
     out = tmp_path / "replay"

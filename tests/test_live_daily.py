@@ -10,7 +10,7 @@ from agent.orchestrator import TABLE_PATH
 from data import fetcher
 from data.fetcher import AAVE_POOL, EVENT_TOPICS, LIQUIDITY, POOL_ASSETS, SLOT0
 from schemas.signal import SignalRecord
-from scripts import live_daily
+from scripts.live import live_daily
 from verifier import artifacts
 from verifier.store import open_bundle
 
